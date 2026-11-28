@@ -38,6 +38,23 @@ pub struct FileProbe {
     pub error: Option<String>,
     /// A file of a folder that isn't audio: left out, not an error.
     pub skipped: bool,
+    /// A DTS:X track; `channels` are those of the bed. False from a deew that
+    /// doesn't report it.
+    #[serde(default)]
+    pub dtsx: bool,
+    /// An Auro-3D track: its layout and the channel layout that carries it.
+    /// `None` when it isn't Auro-3D or from a deew that doesn't report it.
+    #[serde(default)]
+    pub auro: Option<Auro>,
+}
+
+/// Auro-3D details of a track, e.g. layout `13.1` carried in `7.1`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Auro {
+    #[serde(default)]
+    pub layout: Option<String>,
+    #[serde(default)]
+    pub carrier: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -122,6 +139,31 @@ mod tests {
     ],"error":null}"#;
 
     #[test]
+    fn parses_auro_and_dtsx() {
+        let auro = r#"{"error":null,"ffprobe":"/x/ffprobe","files":[{"atmos":false,"auro":{"carrier":"7.1","layout":"13.1"},"bitDepth":24,"channels":8,"codec":"dts","dtsx":false,"error":null,"language":null,"master":false,"path":"a.dts","sampleRate":48000,"skipped":false,"title":null}],"version":1}"#;
+        let f = parse_probe_json(auro).unwrap().files.remove(0);
+        assert!(!f.dtsx);
+        assert_eq!(
+            f.auro,
+            Some(Auro {
+                layout: Some("13.1".into()),
+                carrier: Some("7.1".into())
+            })
+        );
+        let json = serde_json::to_string(&f).unwrap();
+        assert!(json.contains(r#""auro":{"layout":"13.1","carrier":"7.1"}"#));
+        assert!(json.contains(r#""dtsx":false"#));
+
+        let dtsx = auro
+            .replace(r#""dtsx":false"#, r#""dtsx":true"#)
+            .replace(r#""auro":{"carrier":"7.1","layout":"13.1"}"#, r#""auro":null"#);
+        let f = parse_probe_json(&dtsx).unwrap().files.remove(0);
+        assert!(f.dtsx);
+        assert_eq!(f.auro, None);
+        assert!(serde_json::to_string(&f).unwrap().contains(r#""auro":null"#));
+    }
+
+    #[test]
     fn parses_the_cli_answer() {
         let result = parse_probe_json(&format!("{GOOD}\n")).unwrap();
         assert_eq!(result.ffprobe, "/x/ffprobe");
@@ -140,8 +182,11 @@ mod tests {
                 master: false,
                 error: None,
                 skipped: false,
+                dtsx: false,
+                auro: None,
             }
         );
+        assert!(!result.files[1].dtsx && result.files[1].auro.is_none());
         // no tags: None
         assert_eq!(
             (

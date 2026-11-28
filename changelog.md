@@ -1,3 +1,7 @@
+# deew 5.7.2:
+- `deew-gui`/`deew-web` 1.1.3:
+  - fixed: DTS:X and Auro-3D inputs weren't shown as such in the input summary ("DTS:X 7.1", "Auro-3D 13.1 (carried in 7.1)"), only as their 7.1 / 5.1 bed or carrier
+
 # deew 5.7.1:
 - `-v` also shows the installed versions of `deew-gui` and `deew-web`
 - `-gt` shows the installed and the latest version of each tool and what it does (install, update, up to date, like `-u`), and only downloads the tools that are missing or out of date
