@@ -1,4 +1,5 @@
 # deew 5.7.2:
+- fixed: on macOS `-gt` showed the latest ffmpeg/ffprobe version as "unknown" and downloaded them on every run (the download site answers the version check deew made with an error; deew now reads the version from the redirect of a normal request)
 - `deew-gui`/`deew-web` 1.1.3:
   - fixed: DTS:X and Auro-3D inputs weren't shown as such in the input summary ("DTS:X 7.1", "Auro-3D 13.1 (carried in 7.1)"), only as their 7.1 / 5.1 bed or carrier
 

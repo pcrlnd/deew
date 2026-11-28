@@ -1094,6 +1094,14 @@ fn macos_url_version(final_url: &str) -> Option<String> {
     clean_version(folder.split_once('_')?.1)
 }
 
+/// The version from the `Location` of a 3xx answer (relative or absolute).
+fn redirect_version(status: u16, location: Option<&str>) -> Option<String> {
+    if !(300..400).contains(&status) {
+        return None;
+    }
+    macos_url_version(location?)
+}
+
 fn resolve(agent: &ureq::Agent, source: &Source, platform: Platform) -> Result<Resolved, String> {
     let unsupported = || format!("not available for {}", platform.describe());
     match source {
@@ -1143,13 +1151,22 @@ fn resolve(agent: &ureq::Agent, source: &Source, platform: Platform) -> Result<R
         }
         Source::Url(url) => {
             let url = url.clone().ok_or_else(unsupported)?;
-            // the redirect to the current build carries its version
+            // The redirect to the current build carries its version. Ask with
+            // GET and do not follow it: the server answers HEAD on /redirect/
+            // with 404 (only an occasional cached 307).
             let latest = agent
-                .head(&url)
+                .get(&url)
+                .config()
+                .max_redirects(0)
+                .http_status_as_error(false)
+                .build()
                 .header("User-Agent", format!("deew/{}", env!("CARGO_PKG_VERSION")))
                 .call()
                 .ok()
-                .and_then(|r| macos_url_version(&r.get_uri().to_string()));
+                .and_then(|r| {
+                    let location = r.headers().get("location").and_then(|v| v.to_str().ok());
+                    redirect_version(r.status().as_u16(), location)
+                });
             Ok(Resolved {
                 plan: Plan {
                     url,
@@ -1655,6 +1672,20 @@ mod tests {
         assert_eq!(harletty, [false, true, false, false]);
     }
 
+    /// Network: the real martin-riedl redirect must yield a version.
+    #[test]
+    #[ignore]
+    fn live_macos_latest_version() {
+        let platform = Platform {
+            os: Os::Darwin,
+            arch: Arch::Aarch64,
+        };
+        let source = Source::Url(macos_url(platform, "ffmpeg"));
+        let r = resolve(&agent(), &source, platform).unwrap();
+        eprintln!("latest = {:?}", r.latest);
+        assert!(r.latest.is_some(), "no version found");
+    }
+
     #[test]
     fn latest_versions_from_tags_and_urls() {
         assert_eq!(clean_version("v0.6.3").as_deref(), Some("0.6.3"));
@@ -1663,6 +1694,12 @@ mod tests {
         assert_eq!(clean_version(""), None);
         let url = "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip";
         assert_eq!(macos_url_version(url).as_deref(), Some("9.0.2"));
+        let relative = "/download/macos/arm64/1795207104_9.1/ffmpeg.zip";
+        assert_eq!(macos_url_version(relative).as_deref(), Some("9.1"));
+        assert_eq!(redirect_version(307, Some(relative)).as_deref(), Some("9.1"));
+        assert_eq!(redirect_version(307, Some(url)).as_deref(), Some("9.0.2"));
+        assert_eq!(redirect_version(404, Some(relative)), None);
+        assert_eq!(redirect_version(307, None), None);
         assert_eq!(macos_url_version("https://x/ffmpeg.zip"), None);
         assert_eq!(macos_url_version("https://x/a/latest/ffmpeg.zip"), None);
     }
