@@ -299,26 +299,52 @@ pub fn latest_markup(current: &str, latest: Result<String, String>) -> String {
     }
 }
 
-/// `tag_name` of the latest GitHub release.
+/// The latest CLI version: `deew` from the release's `versions.json` (text
+/// given when it could be fetched), else the release's `tag_name` without a
+/// leading `v`.
+fn latest_deew(release: &serde_json::Value, versions: Option<&str>) -> Option<String> {
+    versions
+        .and_then(crate::update::parse_versions)
+        .and_then(|v| v.deew)
+        .or_else(|| {
+            release
+                .get("tag_name")
+                .and_then(|t| t.as_str())
+                .map(str::to_string)
+        })
+        .map(|v| v.trim_start_matches('v').to_string())
+}
+
+/// Latest CLI version of the latest GitHub release (see `latest_deew`).
 pub fn fetch_latest() -> Result<String, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
         .build()
         .into();
-    let mut response = agent
-        .get(RELEASES_URL)
-        .header("User-Agent", format!("deew/{}", env!("CARGO_PKG_VERSION")))
-        .call()
-        .map_err(|e| e.to_string())?;
-    let body = response
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| e.to_string())?;
-    let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-    json.get("tag_name")
-        .and_then(|t| t.as_str())
-        .map(str::to_string)
-        .ok_or_else(|| "no tag_name".to_string())
+    let user_agent = format!("deew/{}", env!("CARGO_PKG_VERSION"));
+    let get = |url: &str| -> Result<String, String> {
+        agent
+            .get(url)
+            .header("User-Agent", &user_agent)
+            .call()
+            .map_err(|e| e.to_string())?
+            .body_mut()
+            .read_to_string()
+            .map_err(|e| e.to_string())
+    };
+    let json: serde_json::Value =
+        serde_json::from_str(&get(RELEASES_URL)?).map_err(|e| e.to_string())?;
+    let versions = json
+        .get("assets")
+        .and_then(|a| a.as_array())
+        .and_then(|assets| {
+            assets
+                .iter()
+                .find(|a| a.get("name").and_then(|n| n.as_str()) == Some("versions.json"))
+        })
+        .and_then(|a| a.get("browser_download_url")?.as_str())
+        .and_then(|url| get(url).ok());
+    latest_deew(&json, versions.as_deref()).ok_or_else(|| "no tag_name".to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -606,6 +632,26 @@ pub fn render_table(title: &str, rows: &[Row], console_width: usize) -> String {
 mod tests {
     use super::*;
     use crate::markup;
+
+    #[test]
+    fn latest_deew_prefers_versions_json() {
+        let rel = serde_json::json!({"tag_name": "5.7.3"});
+        let vj = r#"{"deew": "5.7.2", "deew-gui": "1.1.4"}"#;
+        assert_eq!(latest_deew(&rel, Some(vj)).as_deref(), Some("5.7.2"));
+        assert_eq!(latest_deew(&rel, None).as_deref(), Some("5.7.3"));
+        assert_eq!(latest_deew(&rel, Some("garbage")).as_deref(), Some("5.7.3"));
+        let no_key = r#"{"deew-gui": "1.1.4"}"#;
+        assert_eq!(latest_deew(&rel, Some(no_key)).as_deref(), Some("5.7.3"));
+        let v_tag = serde_json::json!({"tag_name": "v5.7.3"});
+        assert_eq!(latest_deew(&v_tag, None).as_deref(), Some("5.7.3"));
+        assert_eq!(latest_deew(&serde_json::json!({}), None), None);
+    }
+
+    #[test]
+    #[ignore = "network"]
+    fn live_fetch_latest_prints() {
+        println!("fetch_latest = {:?}", fetch_latest());
+    }
 
     fn sections(all: bool) -> SummarySections {
         SummarySections {

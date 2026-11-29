@@ -358,13 +358,13 @@ fn sha256_file(path: &Path) -> io::Result<String> {
 
 /// The versions of the latest release (`versions.json`), if it has them.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-struct Versions {
-    deew: Option<String>,
+pub(crate) struct Versions {
+    pub(crate) deew: Option<String>,
     gui: Option<String>,
     web: Option<String>,
 }
 
-fn parse_versions(text: &str) -> Option<Versions> {
+pub(crate) fn parse_versions(text: &str) -> Option<Versions> {
     let json: serde_json::Value = serde_json::from_str(text).ok()?;
     let get = |key: &str| json.get(key)?.as_str().map(str::to_string);
     Some(Versions {
@@ -482,11 +482,13 @@ fn compare_versions(have: Option<&str>, want: Option<&str>) -> Option<Ordering> 
 
 fn make_plan(cx: &Context) -> Vec<Item> {
     let tag = cx.tag.trim_start_matches('v');
+    // GUI-only releases get a new tag but keep the CLI version: versions.json decides
+    let deew_latest = cx.versions.of(Comp::Deew).unwrap_or(tag);
     [Comp::Deew, Comp::Gui, Comp::Web]
         .into_iter()
         .map(|comp| {
             let latest = match comp {
-                Comp::Deew => tag.to_string(),
+                Comp::Deew => deew_latest.to_string(),
                 _ => cx.versions.of(comp).unwrap_or("?").to_string(),
             };
             let asset = cx
@@ -550,7 +552,7 @@ fn make_plan(cx: &Context) -> Vec<Item> {
                 known.as_deref()
             };
             let want = if comp == Comp::Deew {
-                Some(tag)
+                Some(deew_latest)
             } else {
                 cx.versions.of(comp)
             };
@@ -1505,6 +1507,38 @@ mod tests {
         assert_eq!(plan("nightly")[0].action, Action::Update);
         std::fs::write(&exe, b"release").unwrap();
         assert_eq!(plan("nightly")[0].action, Action::UpToDate);
+    }
+
+    #[test]
+    fn deew_latest_comes_from_versions_json_not_the_tag() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("deew");
+        std::fs::write(&exe, b"self built").unwrap();
+        let assets = [asset("deew", b"release")];
+        let names = platform_names(LINUX).unwrap();
+        let plan = |deew: Option<&str>| {
+            make_plan(&Context {
+                names,
+                dir: dir.path(),
+                gui_dir: dir.path(),
+                exe: &exe,
+                deew_version: DEEW_VERSION,
+                all: false,
+                tag: "v5.7.3",
+                assets: &assets,
+                versions: &Versions {
+                    deew: deew.map(str::to_string),
+                    ..Versions::default()
+                },
+            })
+        };
+        // GUI-only release: the tag is newer, the CLI version is ours
+        let items = plan(Some(DEEW_VERSION));
+        assert_eq!(items[0].action, Action::UpToDate);
+        assert_eq!(items[0].latest, DEEW_VERSION);
+        // no "deew" in versions.json: the tag
+        let items = plan(None);
+        assert_eq!(items[0].latest, "5.7.3");
     }
 
     #[test]

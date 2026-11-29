@@ -1,4 +1,5 @@
 # deew 5.7.3:
+- fixed: after a release with only `deew-gui`/`deew-web` changes, `-u` always offered a deew update and the summary's "Latest" row showed a newer version; both now take deew's latest version from the release's `versions.json` instead of the release name
 - `deew-gui`/`deew-web` 1.1.4:
   - fixed: `deew-web`'s colors in the classic Windows console (`cmd.exe` outside Windows Terminal), escape codes were printed as text (e.g. `--hash-password`)
 
