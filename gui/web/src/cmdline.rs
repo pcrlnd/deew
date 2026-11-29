@@ -2,6 +2,7 @@
 //! deew CLI (same markup and SGR sequences as deew's `markup` module).
 
 use std::io::IsTerminal;
+use std::sync::OnceLock;
 
 const RESET: &str = "\x1b[0m";
 const COLORS: [&str; 8] = [
@@ -131,12 +132,35 @@ fn no_color_env() -> bool {
     std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty())
 }
 
+/// Lets the terminal interpret the escape codes. On Windows the classic
+/// console (conhost, used by a plain cmd.exe) shows them as text unless
+/// virtual terminal processing is switched on; `console` does that and
+/// returns false where it cannot (old Windows 10 builds), so those get
+/// plain text. Other platforms need nothing.
+fn enable_ansi(stderr: bool) -> bool {
+    #[cfg(windows)]
+    return if stderr {
+        console::Term::stderr().features().colors_supported()
+    } else {
+        console::Term::stdout().features().colors_supported()
+    };
+    #[cfg(not(windows))]
+    {
+        let _ = stderr;
+        true
+    }
+}
+
 pub fn color_enabled() -> bool {
-    std::io::stdout().is_terminal() && !no_color_env()
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED
+        .get_or_init(|| std::io::stdout().is_terminal() && !no_color_env() && enable_ansi(false))
 }
 
 fn stderr_color_enabled() -> bool {
-    std::io::stderr().is_terminal() && !no_color_env()
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED
+        .get_or_init(|| std::io::stderr().is_terminal() && !no_color_env() && enable_ansi(true))
 }
 
 /// Print markup to stdout (colored only if stdout is a terminal).
@@ -315,7 +339,7 @@ mod tests {
 
     #[test]
     fn plain_help_is_exact() {
-        let expected = "deew-web 1.1.3
+        let expected = "deew-web 1.1.4
 
 USAGE: deew-web [FLAGS]
 
@@ -330,7 +354,7 @@ FLAGS:
 
     #[test]
     fn plain_version() {
-        assert_eq!(version_text(false), "deew-web 1.1.3");
+        assert_eq!(version_text(false), "deew-web 1.1.4");
     }
 
     #[test]
