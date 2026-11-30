@@ -495,10 +495,51 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     needs: [setup, cli-linux, cli-windows, cli-macos, gui-linux, gui-windows, gui-macos]
-    # Skipped build jobs are fine; a failed or cancelled one is not.
-    if: ${{ !cancelled() && needs.setup.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    # Every build job must have ended exactly as this run expects: success when
+    # it was supposed to run, skipped when it was not. A job that never gets a
+    # runner may not show up as 'cancelled' to `needs`, so a "no failure or
+    # cancelled" test is not enough; the first step re-checks the real
+    # conclusions through the API as a second layer.
+    if: >-
+      ${{ !cancelled() && needs.setup.result == 'success'
+      && needs.cli-linux.result == (needs.setup.outputs.cli == 'true' && 'success' || 'skipped')
+      && needs.cli-windows.result == (needs.setup.outputs.cli == 'true' && 'success' || 'skipped')
+      && needs.cli-macos.result == ((needs.setup.outputs.cli == 'true' && needs.setup.outputs.macos == 'true') && 'success' || 'skipped')
+      && needs.gui-linux.result == (needs.setup.outputs.gui_web == 'true' && 'success' || 'skipped')
+      && needs.gui-windows.result == (needs.setup.outputs.gui_web == 'true' && 'success' || 'skipped')
+      && needs.gui-macos.result == ((needs.setup.outputs.gui_web == 'true' && needs.setup.outputs.macos == 'true') && 'success' || 'skipped') }}
 
     steps:
+      - name: Check that every build job succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLI: ${{ needs.setup.outputs.cli }}
+          GUI_WEB: ${{ needs.setup.outputs.gui_web }}
+          MACOS: ${{ needs.setup.outputs.macos }}
+        run: |
+          expected=()
+          if [ "$CLI" = true ]; then
+            expected+=("CLI Linux" "CLI Windows")
+            [ "$MACOS" = true ] && expected+=("CLI macOS")
+          fi
+          if [ "$GUI_WEB" = true ]; then
+            expected+=("GUI/Web Linux" "GUI/Web Windows")
+            [ "$MACOS" = true ] && expected+=("GUI/Web macOS")
+          fi
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --paginate \
+            --jq '.jobs[] | {name, status, conclusion}' | jq -s .)
+          failed=0
+          for name in "${expected[@]}"; do
+            conclusion=$(jq -r --arg n "$name" '[.[] | select(.name == $n)][0].conclusion // "missing"' <<< "$jobs")
+            if [ "$conclusion" != success ]; then
+              status=$(jq -r --arg n "$name" '[.[] | select(.name == $n)][0].status // "missing"' <<< "$jobs")
+              echo "::error::$name did not succeed (${conclusion}, ${status}): nothing is released"
+              failed=1
+            fi
+          done
+          [ "$failed" = 0 ] || exit 1
+          echo "All build jobs succeeded: ${expected[*]}"
+
       - name: Checkout source
         uses: actions/checkout@v7
 
