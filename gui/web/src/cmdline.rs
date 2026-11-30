@@ -46,6 +46,7 @@ fn parse_color(word: &str, base: u32) -> Option<String> {
 fn attribute(word: &str) -> Option<u32> {
     Some(match word {
         "bold" => 1,
+        "dim" => 2,
         "underline" => 4,
         _ => return None,
     })
@@ -159,8 +160,7 @@ pub fn color_enabled() -> bool {
 
 fn stderr_color_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED
-        .get_or_init(|| std::io::stderr().is_terminal() && !no_color_env() && enable_ansi(true))
+    *ENABLED.get_or_init(|| std::io::stderr().is_terminal() && !no_color_env() && enable_ansi(true))
 }
 
 /// Print markup to stdout (colored only if stdout is a terminal).
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn plain_help_is_exact() {
-        let expected = "deew-web 1.1.4
+        let expected = "deew-web 1.2.0
 
 USAGE: deew-web [FLAGS]
 
@@ -354,7 +354,7 @@ FLAGS:
 
     #[test]
     fn plain_version() {
-        assert_eq!(version_text(false), "deew-web 1.1.4");
+        assert_eq!(version_text(false), "deew-web 1.2.0");
     }
 
     #[test]

@@ -3,6 +3,7 @@
 import argparse
 import html
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -26,20 +27,114 @@ class TelegramError(Exception):
     pass
 
 
-def components(args):
-    parts = (["CLI"] if args.cli else []) + (["GUI", "Web"] if args.gui_web else [])
-    return ", ".join(parts)
+DATE = r"(?: - \d{4}\.\d{2}\.\d{2}\.)?"
+CLI_RE = re.compile(rf"^# deew (\S+?){DATE}:$")
+GUI_RE = re.compile(rf"^# deew-gui/web (\S+?){DATE}:$")
+
+
+def parse_changelog(path):
+    """The paragraphs of the changelog as (kind, version, lines), kind is "cli" or "gui".
+
+    A paragraph is its heading plus the lines up to the next heading, without trailing blank lines."""
+    paragraphs = []
+    for line in open(path, encoding="utf-8").read().split("\n"):
+        m = CLI_RE.match(line)
+        kind = "cli"
+        if not m:
+            m = GUI_RE.match(line)
+            kind = "gui"
+        if m:
+            paragraphs.append((kind, m.group(1), [line]))
+        elif paragraphs:
+            paragraphs[-1][2].append(line)
+    return [(k, v, "\n".join(lines).rstrip("\n")) for k, v, lines in paragraphs]
+
+
+def find_paragraph(path, kind, version):
+    for k, v, text in parse_changelog(path):
+        if k == kind and v == version:
+            return text
+    return None
+
+
+def cli_paragraph(version, path="changelog.md"):
+    """The whole `# deew X:` paragraph (with its heading), None if missing."""
+    return find_paragraph(path, "cli", version)
+
+
+def gui_paragraph(version, path="changelog.md"):
+    """The whole `# deew-gui/web X:` paragraph (with its heading), None if missing."""
+    return find_paragraph(path, "gui", version)
+
+
+def paragraph_items(text):
+    """A paragraph without its heading line."""
+    return "\n".join(text.split("\n")[1:]).strip("\n")
+
+
+def built_components(args):
+    """[(kind, name, version)] of the components built in this run."""
+    out = []
+    if args.cli:
+        out.append(("cli", "deew", args.version, " (CLI)"))
+    if args.gui_web:
+        out.append(("gui", "deew-gui/web", args.gui_version, ""))
+    return out
+
+
+def label(name, version, suffix):
+    return f"{name} {version}".strip() + suffix if version else name + suffix
+
+
+def labels(args):
+    return [label(n, v, s) for _, n, v, s in built_components(args)]
+
+
+def title_text(args, esc=lambda t: t, wrap=lambda t: t):
+    """"deew 5.7.3 (CLI) and deew-gui/web 1.1.4", every label passed through wrap."""
+    return " and ".join(wrap(esc(t)) for t in labels(args))
+
+
+def verb(args):
+    return "are" if len(built_components(args)) > 1 else "is"
 
 
 def built_platforms(args):
     return "🐧 🪟" + (" 🍎" if args.macos else "")
 
 
-def latest_changelog(path):
-    lines = open(path, encoding="utf-8").read().split("\n")
-    headers = [i for i, line in enumerate(lines) if line.startswith("# deew ")]
-    end = headers[1] if len(headers) > 1 else len(lines)
-    return "\n".join(lines[:end]).rstrip() + "\n"
+def built_changelog(args):
+    """The paragraphs (with headings) of the components built in this run."""
+    parts = []
+    if args.cli:
+        parts.append(cli_paragraph(args.version, args.changelog))
+    if args.gui_web:
+        parts.append(gui_paragraph(args.gui_version, args.changelog))
+    return "\n\n".join(p for p in parts if p) + "\n"
+
+
+def read_versions(path):
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def format_time(value):
+    """"2026-11-29T23:10:00Z" -> "2026-11-29 23:10 UTC", "" when missing or unreadable."""
+    if not isinstance(value, str) or not value:
+        return ""
+    try:
+        t = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if t.tzinfo is not None:
+        t = t.astimezone(timezone.utc)
+    return t.strftime("%Y-%m-%d %H:%M UTC")
 
 
 def duration(started_at):
@@ -64,7 +159,7 @@ def read_assets(value):
 
 def start_text(args):
     return (
-        f"🔨 Build started for <b>deew {html.escape(args.version)}</b> ({components(args)})\n"
+        f"🔨 Build started for {title_text(args, html.escape, lambda t: f'<b>{t}</b>')}\n"
         f"{built_platforms(args)}\n"
         f'<a href="{html.escape(args.run_url)}">Open the run</a>'
     )
@@ -72,7 +167,6 @@ def start_text(args):
 
 def done_caption(args):
     base = f"https://github.com/{args.repo}/releases"
-    tag = html.escape(args.version, quote=True)
     link = lambda name: (
         f'<a href="{html.escape(f"{base}/download/{args.version}/{name}")}">{html.escape(name)}</a>'
     )
@@ -86,8 +180,9 @@ def done_caption(args):
         if found:
             lines.append(f"{emoji} " + " - ".join(found))
     return (
-        f'✅ <b><a href="{html.escape(f"{base}/tag/{args.version}")}">deew {tag}</a></b>'
-        f" is out! ({components(args)})\n{info}\n\n" + "\n".join(lines)
+        f'✅ <b><a href="{html.escape(f"{base}/tag/{args.version}")}">'
+        f"{title_text(args, html.escape)}</a></b>"
+        f" {verb(args)} out!\n{info}\n\n" + "\n".join(lines)
     ).rstrip()
 
 
@@ -112,13 +207,38 @@ def binaries_table(args, assets):
     return "| | CLI | GUI | Web |\n|:--|:--|:--|:--|\n" + "\n".join(rows) + "\n"
 
 
+def notes_block(name, version, suffix, built, text):
+    head = f"{name} {version}{suffix}"
+    when = format_time(built)
+    if when:
+        head += f" - {when}"
+    block = head
+    if text:
+        items = paragraph_items(text)
+        block += f"\n<details><summary>changelog</summary>\n\n{items}\n\n</details>"
+    return block
+
+
 def release_notes(args):
     table = binaries_table(args, read_assets(args.assets))
-    body = "\n".join(latest_changelog(args.changelog).split("\n")[1:]).strip("\n")
-    return (
-        (table + "\n" if table else "")
-        + f"<details>\n<summary>Changelog</summary>\n\n{body}\n\n</details>\n"
-    )
+    versions = read_versions(args.versions_json)
+    built = versions.get("built")
+    if not isinstance(built, dict):
+        built = {}
+    blocks = []
+    cli_version = versions.get("deew")
+    if cli_version:
+        blocks.append(
+            notes_block("deew", cli_version, " (CLI)", built.get("deew"),
+                        cli_paragraph(cli_version, args.changelog))
+        )
+    gui_version = versions.get("deew-gui")
+    if gui_version:
+        blocks.append(
+            notes_block("deew-gui/web", gui_version, "", built.get("gui-web"),
+                        gui_paragraph(gui_version, args.changelog))
+        )
+    return (table + "\n" if table else "") + "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
 def done_markdown(args):
@@ -128,8 +248,8 @@ def done_markdown(args):
         info += f" - ⏱️ {duration(args.started_at)}"
     assets = read_assets(args.assets)
     out = (
-        f"✅ **[{md_escape('deew ' + args.version)}]({base}/tag/{args.version})**"
-        f" is out! ({components(args)})\n\n{info}\n\n"
+        f"✅ **[{md_escape(title_text(args))}]({base}/tag/{args.version})**"
+        f" {verb(args)} out!\n\n{info}\n\n"
     )
     table = binaries_table(args, assets)
     if table:
@@ -206,7 +326,9 @@ def run():
     p.add_argument("command", choices=["start", "done", "notes"])
     p.add_argument("--token", default="")
     p.add_argument("--chat", default="")
-    p.add_argument("--version", required=True)
+    p.add_argument("--version", required=True, help="CLI version, the release tag")
+    p.add_argument("--gui-version", default="")
+    p.add_argument("--versions-json", default="")
     for flag in ("cli", "gui-web", "macos"):
         p.add_argument(f"--{flag}", default=False, type=lambda s: s == "true")
     p.add_argument("--run-url", default="")
@@ -239,7 +361,7 @@ def run():
 
     caption = done_caption(args)
     markdown = done_markdown(args)
-    data = latest_changelog(args.changelog).encode("utf-8")
+    data = built_changelog(args).encode("utf-8")
     if args.dry_run:
         print(markdown)
         print(f"[document: changelog.md, {len(data)} bytes]")

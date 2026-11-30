@@ -134,6 +134,7 @@ describe("RunClient", () => {
       onError: vi.fn<RunClientHandlers["onError"]>(),
       onProgress: vi.fn<RunClientHandlers["onProgress"]>(),
       onClose: vi.fn<NonNullable<RunClientHandlers["onClose"]>>(),
+      onConnection: vi.fn<NonNullable<RunClientHandlers["onConnection"]>>(),
     }
     client = new RunClient({
       url: "ws://x/api/run",
@@ -215,6 +216,32 @@ describe("RunClient", () => {
     expect(handlers.onClose).toHaveBeenLastCalledWith(true)
     vi.advanceTimersByTime(100)
     expect(sockets).toHaveLength(6)
+  })
+
+  it("reports connection changes once each", () => {
+    client.connect()
+    expect(handlers.onConnection).not.toHaveBeenCalled()
+    sockets[0].open()
+    expect(handlers.onConnection).toHaveBeenLastCalledWith(true)
+    sockets[0].drop()
+    expect(handlers.onConnection).toHaveBeenLastCalledWith(false)
+    vi.advanceTimersByTime(100)
+    sockets[1].drop() // failed attempt: still down, no new report
+    sockets[1].readyState = 3
+    expect(handlers.onConnection).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(200)
+    sockets[2].open()
+    expect(handlers.onConnection).toHaveBeenCalledTimes(3)
+    expect(handlers.onConnection).toHaveBeenLastCalledWith(true)
+  })
+
+  it("reports down when a stale socket is replaced", () => {
+    client.connect()
+    sockets[0].open()
+    client.ensureFresh(-1)
+    expect(handlers.onConnection).toHaveBeenLastCalledWith(false)
+    sockets[1].open()
+    expect(handlers.onConnection).toHaveBeenLastCalledWith(true)
   })
 
   it("does not reconnect after close()", () => {

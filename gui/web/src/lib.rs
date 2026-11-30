@@ -5,9 +5,11 @@
 //! in `gui/` before building this crate (the build script fails with a clear
 //! message otherwise).
 
+pub mod activity;
 pub mod app;
 pub mod assets;
 pub mod auth;
+pub mod cmdline;
 pub mod config;
 pub mod fsapi;
 pub mod info;

@@ -1,6 +1,6 @@
 [package]
 name = "deew-web"
-version = "1.1.4"
+version = "1.2.0"
 description = "Browser version of the deew GUI: serves the frontend and runs the deew CLI"
 authors = ["pcroland <pcroland@protonmail.ch>"]
 license = "MIT"
@@ -19,6 +19,7 @@ path = "src/main.rs"
 argon2 = "0.6.0"
 axum = { version = "0.8.9", features = ["ws"] }
 deew-gui-core = { version = "0.1.0", path = "../core" }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dunce = "1.0.5"
 getrandom = "0.4.3"
 hex = "0.4.3"

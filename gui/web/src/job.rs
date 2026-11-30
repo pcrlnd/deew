@@ -1,6 +1,7 @@
 //! The one deew process of the server, its replay buffer and the fan-out of
 //! its output to all connected sockets.
 
+use crate::activity::{self, EncodeLog};
 use axum::body::Bytes;
 use deew_gui_core::cli;
 use deew_gui_core::info::Gate;
@@ -136,6 +137,7 @@ struct Inner {
     args: Option<Vec<String>>,
     buffer: RingBuffer,
     events: EventLog,
+    activity: Option<EncodeLog>,
     subscribers: Vec<Subscriber>,
 }
 
@@ -186,6 +188,7 @@ impl Job {
                 args: None,
                 buffer: RingBuffer::new(REPLAY_CAPACITY),
                 events: EventLog::default(),
+                activity: None,
                 subscribers: Vec::new(),
             })),
             program,
@@ -275,6 +278,11 @@ impl Job {
                 let mut inner = lock(&event_inner);
                 if inner.job_id == job_id {
                     inner.events.push(line);
+                    if let Some(log) = inner.activity.as_mut() {
+                        for message in log.event(line) {
+                            activity::log(&message);
+                        }
+                    }
                     inner.broadcast(Event::Progress(line.to_string()));
                 }
             },
@@ -283,6 +291,11 @@ impl Job {
                 if inner.job_id == job_id {
                     inner.session = None;
                     inner.running = false;
+                    if let Some(mut log) = inner.activity.take() {
+                        for message in log.exit(Some(code)) {
+                            activity::log(&message);
+                        }
+                    }
                     exit_gate.end_encode();
                     inner.broadcast(Event::Exit(Some(code)));
                 }
@@ -301,6 +314,11 @@ impl Job {
         inner.args = Some(args.clone());
         inner.buffer.clear();
         inner.events.clear();
+        let (log, messages) = EncodeLog::begin(&args, native);
+        for message in messages {
+            activity::log(&message);
+        }
+        inner.activity = Some(log);
         inner.broadcast(Event::Started(args));
         Ok(())
     }
@@ -321,7 +339,11 @@ impl Job {
 
     /// Ctrl+C, then kill after a grace period (see `PtySession::stop`).
     pub fn stop(&self) {
-        if let Some(session) = lock(&self.inner).session.as_mut() {
+        let mut inner = lock(&self.inner);
+        if let Some(log) = inner.activity.as_mut() {
+            log.stop_requested();
+        }
+        if let Some(session) = inner.session.as_mut() {
             session.stop();
         }
     }

@@ -467,11 +467,14 @@ pub fn print_logos() -> ! {
     std::process::exit(0);
 }
 
-/// Keep the last 10 entries of the reversed changelog (so the 10 oldest
+/// Keep the last 10 CLI entries of the reversed changelog (so the 10 oldest
 /// entries of the file, newest of those first), split into lines like the
-/// Python version.
+/// Python version. The `# deew-gui/web` entries are dropped first.
 pub fn changelog_lines(content: &str) -> Vec<&str> {
-    let mut entries: Vec<&str> = content.split("\n\n").collect();
+    let mut entries: Vec<&str> = content
+        .split("\n\n")
+        .filter(|e| !e.starts_with("# deew-gui/web"))
+        .collect();
     entries.reverse();
     let start = entries.len().saturating_sub(10);
     let kept = &entries[start..];
@@ -491,12 +494,104 @@ pub fn changelog_lines(content: &str) -> Vec<&str> {
 /// A trailing backslash (markdown line break) is dropped, `[` is escaped so
 /// the raw text is never parsed as markup, `# ` headings become bold and
 /// backticks alternate between opening and closing a yellow span.
+#[cfg(test)]
 pub fn changelog_markup(line: &str) -> String {
-    markup_raw(line.strip_suffix('\\').unwrap_or(line))
+    markup_raw(line.strip_suffix('\\').unwrap_or(line), None)
 }
 
-fn markup_raw(line: &str) -> String {
-    let mut line = escape(line);
+/// A civil date: year, month, day.
+pub(crate) type Date = (i64, u32, u32);
+
+/// Days since 1970-01-01 (Howard Hinnant's `days_from_civil`).
+fn days_from_civil((y, m, d): Date) -> i64 {
+    let y = y - i64::from(m <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = i64::from((m + 9) % 12);
+    let doy = (153 * mp + 2) / 5 + i64::from(d) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The current UTC date.
+pub(crate) fn today_utc() -> Date {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    (yoe + era * 400 + i64::from(month <= 2), month, day)
+}
+
+/// `2026.11.29.` -> (2026, 11, 29)
+fn parse_heading_date(text: &str) -> Option<Date> {
+    let mut it = text.strip_suffix('.')?.split('.');
+    let y = it.next()?.parse::<i64>().ok()?;
+    let m = it.next()?.parse::<u32>().ok()?;
+    let d = it.next()?.parse::<u32>().ok()?;
+    if it.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    Some((y, m, d))
+}
+
+/// `today`, `yesterday`, `N days ago`, ... for a date `today` is after;
+/// None for today's future.
+pub(crate) fn age_text(date: Date, today: Date) -> Option<String> {
+    let days = days_from_civil(today) - days_from_civil(date);
+    Some(match days {
+        i64::MIN..=-1 => return None,
+        0 => "today".to_string(),
+        1 => "yesterday".to_string(),
+        2..=13 => format!("{days} days ago"),
+        14..=59 => format!("{} weeks ago", days / 7),
+        60..=729 => format!("{} months ago", days / 30),
+        _ => format!("{} years ago", days / 365),
+    })
+}
+
+/// Markup of a `# deew X - date:` / `# deew-gui/web X - date:` heading
+/// (None for any other heading): name and version bold cyan (magenta for
+/// the GUI/web), the date (and age, when `today` is given) dim grey.
+fn heading_markup(line: &str, today: Option<Date>) -> Option<String> {
+    let text = line.strip_prefix("# ")?.trim_end();
+    let text = text.strip_suffix(':').unwrap_or(text);
+    let (head, date) = match text.split_once(" - ") {
+        Some((head, date)) => (head, Some(date)),
+        None => (text, None),
+    };
+    let color = if head.starts_with("deew-gui/web ") {
+        "magenta"
+    } else if head.starts_with("deew ") {
+        "cyan"
+    } else {
+        return None;
+    };
+    let mut out = format!("[bold {color}]{}[/bold {color}]", escape(head));
+    if let Some(date) = date {
+        let mut grey = format!(" - {}", escape(date));
+        let age = today
+            .zip(parse_heading_date(date))
+            .and_then(|(today, date)| age_text(date, today));
+        if let Some(age) = age {
+            grey.push_str(&format!(" ({age})"));
+        }
+        out.push_str(&format!("[color(240)]{grey}[/color(240)]"));
+    }
+    Some(out)
+}
+
+fn markup_raw(line: &str, today: Option<Date>) -> String {
+    let mut line = match heading_markup(line, today) {
+        Some(h) => h,
+        None => escape(line),
+    };
     if line.starts_with("# ") {
         line = format!(
             "[bold color(231)]{}[/bold color(231)]",
@@ -586,10 +681,35 @@ fn wrap_raw(line: &str, width: usize) -> Vec<String> {
 /// `width` columns. A code span split over lines is closed at the end of
 /// each piece and reopened at the start of the next.
 pub fn changelog_wrapped(content: &str, width: usize) -> Vec<String> {
+    wrap_lines(&changelog_lines(content), width, None)
+}
+
+/// Like `changelog_wrapped` for a list of changelog paragraphs (heading and
+/// entries, separated by `\n`), with a blank line between them.
+pub(crate) fn paragraphs_wrapped(
+    paragraphs: &[&str],
+    width: usize,
+    today: Option<Date>,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (i, paragraph) in paragraphs.iter().enumerate() {
+        if i > 0 {
+            lines.push("");
+        }
+        lines.extend(paragraph.split('\n'));
+    }
+    wrap_lines(&lines, width, today)
+}
+
+pub(crate) fn changelog_width_now() -> usize {
+    changelog_width(crate::term::console_width())
+}
+
+fn wrap_lines(lines: &[&str], width: usize, today: Option<Date>) -> Vec<String> {
     let mut out = Vec::new();
-    for line in changelog_lines(content) {
+    for &line in lines {
         if line.starts_with("# ") {
-            out.push(changelog_markup(line));
+            out.push(markup_raw(line.strip_suffix('\\').unwrap_or(line), today));
             continue;
         }
         let line = line.strip_suffix('\\').unwrap_or(line);
@@ -608,13 +728,13 @@ pub fn changelog_wrapped(content: &str, width: usize) -> Vec<String> {
             if open {
                 text.push('`');
             }
-            out.push(markup_raw(&text));
+            out.push(markup_raw(&text, None));
         }
     }
     out
 }
 
-fn fetch_changelog() -> Result<String, String> {
+pub(crate) fn fetch_changelog() -> Result<String, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
         .build()
@@ -930,9 +1050,59 @@ mod tests {
     #[test]
     fn heading() {
         assert_eq!(
-            changelog_markup("# deew 3.2.2:"),
-            "[not bold white][bold color(231)]deew 3.2.2:[/bold color(231)][/not bold white]"
+            changelog_markup("# deew 5.7.3 - 2026.11.29.:"),
+            "[not bold white][bold cyan]deew 5.7.3[/bold cyan][color(240)] - 2026.11.29.[/color(240)][/not bold white]"
         );
+        assert_eq!(
+            changelog_markup("# deew 1.2:"),
+            "[not bold white][bold cyan]deew 1.2[/bold cyan][/not bold white]"
+        );
+        assert_eq!(
+            changelog_markup("# deew-gui/web 1.1.4 - 2026.11.29.:"),
+            "[not bold white][bold magenta]deew-gui/web 1.1.4[/bold magenta][color(240)] - 2026.11.29.[/color(240)][/not bold white]"
+        );
+        assert_eq!(
+            changelog_markup("# Notes:"),
+            "[not bold white][bold color(231)]Notes:[/bold color(231)][/not bold white]"
+        );
+    }
+
+    #[test]
+    fn heading_age() {
+        let lines = paragraphs_wrapped(
+            &["# deew 5.7.3 - 2026.11.29.:\n- x"],
+            80,
+            Some((2026, 11, 30)),
+        );
+        assert_eq!(
+            lines[0],
+            "[not bold white][bold cyan]deew 5.7.3[/bold cyan][color(240)] - 2026.11.29. (yesterday)[/color(240)][/not bold white]"
+        );
+        // no age for undated headings, nor in -cl
+        let lines = paragraphs_wrapped(&["# deew 1.2:"], 80, Some((2026, 11, 30)));
+        assert!(!lines[0].contains("ago"));
+        assert!(!changelog_markup("# deew 5.7.3 - 2026.11.29.:").contains("yesterday"));
+    }
+
+    #[test]
+    fn ages() {
+        let t = (2026, 11, 30);
+        let age = |d| age_text(d, t);
+        assert_eq!(age((2026, 11, 30)).unwrap(), "today");
+        assert_eq!(age((2026, 11, 29)).unwrap(), "yesterday");
+        assert_eq!(age((2026, 11, 28)).unwrap(), "2 days ago");
+        assert_eq!(age((2026, 11, 17)).unwrap(), "13 days ago");
+        assert_eq!(age((2026, 11, 16)).unwrap(), "2 weeks ago");
+        // 59 days: weeks, 60 days: months
+        assert_eq!(age((2026, 10, 2)).unwrap(), "8 weeks ago");
+        assert_eq!(age((2026, 10, 1)).unwrap(), "2 months ago");
+        // 729 days: months, 730 days: years
+        assert_eq!(age((2024, 12, 1)).unwrap(), "24 months ago");
+        assert_eq!(age((2024, 11, 30)).unwrap(), "2 years ago");
+        assert_eq!(age((2026, 12, 1)), None);
+        assert_eq!(age_text((2024, 2, 28), (2024, 3, 1)).unwrap(), "2 days ago");
+        assert_eq!(parse_heading_date("2026.11.29."), Some((2026, 11, 29)));
+        assert_eq!(parse_heading_date("soon"), None);
     }
 
     #[test]
@@ -996,6 +1166,27 @@ mod tests {
         assert_eq!(lines[2], "");
         assert_eq!(lines[3], "# e9");
         assert_eq!(*lines.last().unwrap(), "- x1");
+    }
+
+    #[test]
+    fn skips_gui_web_entries() {
+        let mut parts = Vec::new();
+        for i in 1..=12 {
+            parts.push(format!("# deew 1.{i}.0 - 2026.11.{i:02}.:\n- c{i}"));
+            parts.push(format!("# deew-gui/web 2.{i}.0 - 2026.11.{i:02}.:\n- g{i}"));
+        }
+        let content = parts.join("\n\n");
+        let lines = changelog_lines(&content);
+        assert_eq!(lines.len(), 10 * 2 + 9);
+        assert_eq!(lines[0], "# deew 1.10.0 - 2026.11.10.:");
+        assert!(
+            lines
+                .iter()
+                .all(|l| !l.contains("gui/web") && !l.starts_with("- g"))
+        );
+        assert_eq!(*lines.last().unwrap(), "- c1");
+        let lines = changelog_lines("# deew-gui/web 1.0:\n- g\n\n# deew 2.0:\n- c");
+        assert_eq!(lines, vec!["# deew 2.0:", "- c"]);
     }
 
     #[test]

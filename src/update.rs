@@ -7,6 +7,7 @@ use crate::get_tools::{
     TempFile, agent, check_interrupt, fetch_archive, get_text, hex, is_sha256, latest_release,
     make_executable, with_live_rows,
 };
+use crate::info::Date;
 use crate::markup::color_enabled;
 use crate::rprintln;
 use crate::tools::Version;
@@ -480,6 +481,144 @@ fn compare_versions(have: Option<&str>, want: Option<&str>) -> Option<Ordering> 
     Some(a.cmp(&b))
 }
 
+/// The changelog sections of one component (`gui`: `# deew-gui/web`, else
+/// `# deew`) with `from < version <= to` (`from` None: only `to`), at most
+/// `cap` of the newest, oldest first, and how many older ones were left out.
+fn changes_between<'a>(
+    content: &'a str,
+    gui: bool,
+    from: Option<&str>,
+    to: &str,
+    cap: usize,
+) -> (Vec<&'a str>, usize) {
+    let prefix = if gui { "# deew-gui/web " } else { "# deew " };
+    // the file is newest first
+    let mut found: Vec<&str> = content
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|section| {
+            let Some(rest) = section.strip_prefix(prefix) else {
+                return false;
+            };
+            let version = rest
+                .split_whitespace()
+                .next()
+                .map(|v| v.trim_end_matches(':'));
+            if compare_versions(version, Some(to)).is_none_or(|o| o == Ordering::Greater) {
+                return false;
+            }
+            match from {
+                Some(from) => compare_versions(version, Some(from)) == Some(Ordering::Greater),
+                None => compare_versions(version, Some(to)) == Some(Ordering::Equal),
+            }
+        })
+        .collect();
+    let omitted = found.len().saturating_sub(cap);
+    found.truncate(cap);
+    found.reverse();
+    (found, omitted)
+}
+
+/// Markup lines for one component block (empty when there is nothing).
+fn changes_block(
+    content: &str,
+    gui: bool,
+    from: Option<&str>,
+    to: &str,
+    width: usize,
+    today: Date,
+) -> Vec<String> {
+    let (sections, omitted) = changes_between(content, gui, from, to, 5);
+    if sections.is_empty() {
+        return Vec::new();
+    }
+    let name = if gui { "deew-gui/web" } else { "deew" };
+    let color = if gui { "magenta" } else { "cyan" };
+    let versions = match from {
+        Some(from) => format!("{from} → {to}"),
+        None => to.to_string(),
+    };
+    let mut lines = vec![format!(
+        "[bold]Changes in [/bold][bold {color}]{name}[/bold {color}][bold] {versions}:[/bold]"
+    )];
+    lines.extend(crate::info::paragraphs_wrapped(
+        &sections,
+        width,
+        Some(today),
+    ));
+    if omitted > 0 {
+        lines.push(String::new());
+        lines.push(format!(
+            "[color(240)]… and {omitted} older {name} versions{}[/color(240)]",
+            if gui { "" } else { " (see -cl)" }
+        ));
+    }
+    lines
+}
+
+/// What changed between the installed and the latest versions of what is
+/// going to be updated; empty when the changelog can't be fetched.
+fn changes_lines(items: &[Item]) -> Vec<String> {
+    let todo = |comps: &[Comp]| -> Vec<&Item> {
+        items
+            .iter()
+            .filter(|i| comps.contains(&i.comp) && i.action.todo())
+            .collect()
+    };
+    let cli = todo(&[Comp::Deew]);
+    let gui = todo(&[Comp::Gui, Comp::Web]);
+    if cli.is_empty() && gui.is_empty() {
+        return Vec::new();
+    }
+    let Ok(content) = crate::info::fetch_changelog() else {
+        return Vec::new();
+    };
+    let width = crate::info::changelog_width_now();
+    render_changes(&content, &cli, &gui, width, crate::info::today_utc())
+}
+
+fn render_changes(
+    content: &str,
+    cli: &[&Item],
+    gui: &[&Item],
+    width: usize,
+    today: Date,
+) -> Vec<String> {
+    let mut blocks = Vec::new();
+    if let Some(item) = cli.first() {
+        blocks.push(changes_block(
+            content,
+            false,
+            Some(&item.current),
+            &item.latest,
+            width,
+            today,
+        ));
+    }
+    if let Some(latest) = gui
+        .iter()
+        .map(|i| i.latest.as_str())
+        .max_by(|a, b| compare_versions(Some(a), Some(b)).unwrap_or(Ordering::Equal))
+    {
+        let from = gui
+            .iter()
+            .filter(|i| parse_version(&i.current).is_some())
+            .min_by(|a, b| {
+                compare_versions(Some(&a.current), Some(&b.current)).unwrap_or(Ordering::Equal)
+            })
+            .map(|i| i.current.as_str());
+        blocks.push(changes_block(content, true, from, latest, width, today));
+    }
+    let mut lines: Vec<String> = Vec::new();
+    for block in blocks.into_iter().filter(|b| !b.is_empty()) {
+        if !lines.is_empty() {
+            lines.push(String::new());
+        }
+        lines.extend(block);
+    }
+    lines
+}
+
 fn make_plan(cx: &Context) -> Vec<Item> {
     let tag = cx.tag.trim_start_matches('v');
     // GUI-only releases get a new tag but keep the CLI version: versions.json decides
@@ -909,6 +1048,14 @@ pub fn run(exe_dir: &Path, all: bool, no_prompt: bool) -> ! {
         rprintln!("[bold green]Everything is up to date.[/bold green]");
         std::process::exit(0);
     }
+    let changes = changes_lines(&items);
+    if !changes.is_empty() {
+        rprintln!("");
+        for line in changes {
+            rprintln!("{line}");
+        }
+        rprintln!("");
+    }
     let question = "Update now?";
     if no_prompt {
         crate::events::warning(question);
@@ -1054,6 +1201,248 @@ pub fn run(exe_dir: &Path, all: bool, no_prompt: bool) -> ! {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    const LOG: &str = "\
+# deew 5.7.4 - 2026.11.30.:
+- unreleased
+
+# deew 5.7.3 - 2026.11.29.:
+- c `x`
+
+# deew-gui/web 1.1.4 - 2026.11.29.:
+- g4
+
+# deew 5.7.0 - 2026.11.27.:
+- d
+
+# deew-gui/web 1.1.3 - 2026.11.28.:
+- g3
+
+# deew 5.6.1:
+- undated
+
+# deew 5.6.0 - 2026.11.01.:
+- old
+
+# deew-gui/web 1.1.2 - 2026.11.28.:
+- g2
+
+# deew 1.2.10:
+- ten
+
+# deew 1.2:
+- two
+";
+
+    const TODAY: Date = (2026, 11, 30);
+
+    fn heads(v: &[&str]) -> Vec<String> {
+        v.iter()
+            .map(|s| s.lines().next().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn changes_cli_range() {
+        let (got, omitted) = changes_between(LOG, false, Some("5.6.0"), "5.7.3", 5);
+        assert_eq!(omitted, 0);
+        assert_eq!(
+            heads(&got),
+            [
+                "# deew 5.6.1:",
+                "# deew 5.7.0 - 2026.11.27.:",
+                "# deew 5.7.3 - 2026.11.29.:"
+            ]
+        );
+    }
+
+    #[test]
+    fn changes_gui_range_and_none() {
+        let (got, _) = changes_between(LOG, true, Some("1.1.2"), "1.1.4", 5);
+        assert_eq!(
+            heads(&got),
+            [
+                "# deew-gui/web 1.1.3 - 2026.11.28.:",
+                "# deew-gui/web 1.1.4 - 2026.11.29.:"
+            ]
+        );
+        let (got, omitted) = changes_between(LOG, true, None, "1.1.4", 5);
+        assert_eq!(
+            (heads(&got), omitted),
+            (heads(&["# deew-gui/web 1.1.4 - 2026.11.29.:"]), 0)
+        );
+    }
+
+    #[test]
+    fn changes_cap_and_numeric_order() {
+        let (got, omitted) = changes_between(LOG, false, Some("0.1"), "5.7.3", 2);
+        assert_eq!(omitted, 4);
+        assert_eq!(
+            heads(&got),
+            ["# deew 5.7.0 - 2026.11.27.:", "# deew 5.7.3 - 2026.11.29.:"]
+        );
+        // 1.2.10 > 1.2, numerically
+        let (got, _) = changes_between(LOG, false, Some("1.2"), "1.2.10", 5);
+        assert_eq!(heads(&got), ["# deew 1.2.10:"]);
+    }
+
+    #[test]
+    fn changes_nothing() {
+        assert!(
+            changes_between(LOG, false, Some("5.7.3"), "5.7.3", 5)
+                .0
+                .is_empty()
+        );
+        assert!(
+            changes_between("garbage\n\n# deew x:\n- a", false, Some("1"), "9", 5)
+                .0
+                .is_empty()
+        );
+        assert!(changes_between("", true, None, "1.0", 5).0.is_empty());
+    }
+
+    fn plain_markup(s: &str) -> String {
+        crate::markup::strip(s)
+    }
+
+    #[test]
+    fn changes_rendered() {
+        let lines = changes_block(LOG, false, Some("5.6.1"), "5.7.3", 80, TODAY);
+        assert_eq!(
+            lines,
+            [
+                "[bold]Changes in [/bold][bold cyan]deew[/bold cyan][bold] 5.6.1 → 5.7.3:[/bold]",
+                "[not bold white][bold cyan]deew 5.7.0[/bold cyan][color(240)] - 2026.11.27. (3 days ago)[/color(240)][/not bold white]",
+                "[not bold white]- d[/not bold white]",
+                "[not bold white][/not bold white]",
+                "[not bold white][bold cyan]deew 5.7.3[/bold cyan][color(240)] - 2026.11.29. (yesterday)[/color(240)][/not bold white]",
+                "[not bold white]- c [bold yellow]x[/bold yellow][/not bold white]",
+            ]
+        );
+        let lines = changes_block(LOG, false, Some("5.0.0"), "5.6.1", 80, TODAY);
+        assert_eq!(lines.len(), 6);
+        let mut many = String::new();
+        for v in 1..=7 {
+            many.push_str(&format!("# deew 2.{v}:\n- x\n\n"));
+        }
+        let lines = changes_block(&many, false, Some("1.0"), "2.7", 80, TODAY);
+        assert_eq!(
+            lines.last().unwrap(),
+            "[color(240)]… and 2 older deew versions (see -cl)[/color(240)]"
+        );
+        let lines = changes_block(
+            &many.replace("# deew ", "# deew-gui/web "),
+            true,
+            Some("1.0"),
+            "2.7",
+            80,
+            TODAY,
+        );
+        assert_eq!(
+            plain_markup(&lines[0]),
+            "Changes in deew-gui/web 1.0 → 2.7:"
+        );
+        assert_eq!(
+            lines.last().unwrap(),
+            "[color(240)]… and 2 older deew-gui/web versions[/color(240)]"
+        );
+        let _ = plain_markup;
+    }
+
+    fn test_item(comp: Comp, current: &str, latest: &str, action: Action) -> Item {
+        Item {
+            comp,
+            place: None,
+            current: current.to_string(),
+            latest: latest.to_string(),
+            action,
+            asset: None,
+            remove_after: None,
+        }
+    }
+
+    fn rendered(cli: &[&Item], gui: &[&Item]) -> Vec<String> {
+        render_changes(LOG, cli, gui, 80, TODAY)
+            .iter()
+            .map(|l| plain_markup(l))
+            .collect()
+    }
+
+    #[test]
+    fn render_changes_ranges() {
+        let deew = test_item(Comp::Deew, "5.6.1", "5.7.3", Action::Update);
+        let gui = test_item(Comp::Gui, "1.1.2", "1.1.4", Action::Update);
+        let web = test_item(Comp::Web, "1.1.3", "1.1.4", Action::Update);
+        // (a) both, the GUI range starts after the lower current
+        let got = rendered(&[&deew], &[&gui, &web]);
+        assert!(got.contains(&"Changes in deew 5.6.1 → 5.7.3:".to_string()));
+        assert!(got.contains(&"Changes in deew-gui/web 1.1.2 → 1.1.4:".to_string()));
+        let text = got
+            .iter()
+            .filter(|l| !l.starts_with("Changes in"))
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(text.contains("deew 5.7.0") && text.contains("deew 5.7.3"));
+        assert!(!text.contains("deew 5.6.1"));
+        assert!(text.contains("deew-gui/web 1.1.3") && text.contains("deew-gui/web 1.1.4"));
+        assert!(!text.contains("deew-gui/web 1.1.2"));
+        assert!(text.find("deew 5.7.3").unwrap() < text.find("deew-gui/web 1.1.3").unwrap());
+        // exactly one blank line before the second header, none after a header
+        let h = got
+            .iter()
+            .position(|l| l.starts_with("Changes in deew-gui/web"))
+            .unwrap();
+        assert_eq!(got[h - 1], "");
+        assert_ne!(got[h - 2], "");
+        assert!(got[h + 1].starts_with("deew-gui/web"));
+        assert!(got[1].starts_with("deew 5.7.0"));
+        assert_eq!(
+            got.iter().filter(|l| l.starts_with("Changes in")).count(),
+            2
+        );
+        // (b) install: only the latest section
+        let gui = test_item(Comp::Gui, "missing", "1.1.4", Action::Install);
+        assert_eq!(
+            rendered(&[], &[&gui]),
+            [
+                "Changes in deew-gui/web 1.1.4:",
+                "deew-gui/web 1.1.4 - 2026.11.29. (yesterday)",
+                "- g4"
+            ]
+        );
+        // (c) only web
+        let web = test_item(Comp::Web, "1.1.3", "1.1.4", Action::Update);
+        let got = rendered(&[], &[&web]);
+        assert_eq!(
+            got,
+            [
+                "Changes in deew-gui/web 1.1.3 → 1.1.4:",
+                "deew-gui/web 1.1.4 - 2026.11.29. (yesterday)",
+                "- g4"
+            ]
+        );
+        // (d) nothing matching
+        let deew = test_item(Comp::Deew, "5.7.3", "5.7.3", Action::Update);
+        assert!(rendered(&[&deew], &[]).is_empty());
+        assert!(rendered(&[], &[]).is_empty());
+    }
+
+    #[test]
+    #[ignore]
+    fn changes_real_changelog() {
+        let content =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/changelog.md")).unwrap();
+        let deew = test_item(Comp::Deew, "5.7.1", "5.7.3", Action::Update);
+        let gui = test_item(Comp::Gui, "1.1.2", "1.1.4", Action::Update);
+        for l in render_changes(&content, &[&deew], &[&gui], 100, TODAY) {
+            println!("{l}");
+        }
+        println!("=====");
+        for l in crate::info::changelog_wrapped(&content, 100).iter().take(7) {
+            println!("{l}");
+        }
+    }
 
     const LINUX: Platform = Platform {
         os: Os::Linux,

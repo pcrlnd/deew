@@ -5,9 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-mod cmdline;
-
-use cmdline::{Command, Options, esc};
+use deew_web::cmdline::{self, Command, Options, esc};
 
 fn warning(text: &str) {
     cmdline::err(&format!(

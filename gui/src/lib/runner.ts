@@ -37,7 +37,26 @@ export const inWeb = (): boolean => !isTauri()
  * also for jobs started elsewhere (page reload, another tab), so the web
  * flow is driven by these rather than by the handlers of `runDeew`.
  */
-export type WebRunEvents = Omit<RunClientHandlers, "onClose">
+export type WebRunEvents = Omit<RunClientHandlers, "onClose" | "onConnection">
+
+// Connection state of the run socket (web only), for the offline overlay.
+let serverConnected = true
+const connectionListeners = new Set<() => void>()
+
+function setServerConnected(connected: boolean): void {
+  if (serverConnected === connected) return
+  serverConnected = connected
+  for (const listener of [...connectionListeners]) listener()
+}
+
+/** `useSyncExternalStore` subscription to the run socket's connection. */
+export function subscribeConnection(listener: () => void): () => void {
+  connectionListeners.add(listener)
+  return () => connectionListeners.delete(listener)
+}
+
+/** True until the run socket has dropped; also true while there is none. */
+export const isServerConnected = (): boolean => serverConnected
 
 let runClient: RunClient | null = null
 
@@ -59,6 +78,7 @@ export function connectRunEvents(events: WebRunEvents): () => void {
     createSocket: (url) => new WebSocket(url),
     handlers: {
       ...events,
+      onConnection: setServerConnected,
       // A socket that never connected may mean the session is gone.
       onClose: (opened) => {
         if (!opened) void checkSession()
@@ -81,6 +101,8 @@ export function connectRunEvents(events: WebRunEvents): () => void {
     window.removeEventListener("pageshow", fresh)
     window.removeEventListener("online", fresh)
     client.close()
+    // No socket (login screen, unmount): nothing to report as offline.
+    setServerConnected(true)
     if (runClient === client) runClient = null
   }
 }

@@ -1,17 +1,50 @@
 #!/usr/bin/env python3
+import argparse
+import os
 import re
-import requests
 import sys
 from hashlib import md5
 
-def main():
-    with open('changelog.md', 'r') as fl:
-        changelog = fl.read()
-        changelog = changelog.split('\n\n# deew')[0]
-        changelog = changelog.replace('# deew', 'deew').replace('`', '"').replace('\\\n', '\n')
-        changelog = f'[code]{changelog}[/code]'
+import telegram
 
-    password = sys.argv[1]
+def flag(value):
+    return str(value).lower() == 'true'
+
+
+def build_message(args):
+    """The paragraphs of the components built in this run, in the forum's format."""
+    parts = []
+    if args.cli:
+        parts.append(telegram.cli_paragraph(args.version, args.changelog))
+    if args.gui_web:
+        parts.append(telegram.gui_paragraph(args.gui_version, args.changelog))
+    parts = [p for p in parts if p]
+    if not parts:
+        sys.exit('No changelog paragraph found for the built components')
+    changelog = '\n\n'.join(parts) + '\n'
+    changelog = changelog.replace('# deew', 'deew').replace('`', '"').replace('\\\n', '\n')
+    return f'[code]{changelog}[/code]'
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('password')
+    p.add_argument('--version', default=os.environ.get('VERSION', ''), help='CLI version')
+    p.add_argument('--gui-version', default=os.environ.get('GUI_VERSION', ''))
+    p.add_argument('--cli', type=flag, default=flag(os.environ.get('CLI', 'true')))
+    p.add_argument('--gui-web', type=flag, default=flag(os.environ.get('GUI_WEB', 'false')))
+    p.add_argument('--changelog', default='changelog.md')
+    p.add_argument('--dry-run', action='store_true', help='print the message, do not log in')
+    args = p.parse_args()
+
+    changelog = build_message(args)
+    if args.dry_run:
+        print(changelog)
+        return
+
+    import requests
+
+    password = args.password
     md5_ = md5(password.encode()).hexdigest()
 
     session = requests.Session()

@@ -79,6 +79,7 @@ import {
   type OutputTab,
 } from "@/lib/utilities"
 import { errorMessage } from "@/lib/web-api"
+import { OfflineOverlay } from "@/components/offline-overlay"
 import {
   cliFound,
   cliVersion,
@@ -877,6 +878,7 @@ export function App({ onLogout }: { onLogout?: () => void }) {
 
   return (
     <TooltipProvider delay={400}>
+      {inWeb() && <OfflineOverlay />}
       <div className="flex h-full flex-col">
         {inTauri() && (
           <TitleBar

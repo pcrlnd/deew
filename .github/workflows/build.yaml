@@ -33,6 +33,7 @@ jobs:
       gui_web: ${{ steps.setup.outputs.gui_web }}
       macos: ${{ steps.setup.outputs.macos }}
       version: ${{ steps.setup.outputs.version }}
+      gui_version: ${{ steps.setup.outputs.gui_version }}
 
     steps:
       - name: Checkout source
@@ -45,6 +46,7 @@ jobs:
           IN_CLI: ${{ inputs.cli }}
           IN_GUI_WEB: ${{ inputs.gui_web }}
           IN_MACOS: ${{ inputs.macos }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # The inputs are empty for repository_dispatch: build the CLI and GUI/Web, without macOS.
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
@@ -62,9 +64,12 @@ jobs:
             exit 1
           fi
 
-          version=$(python3 -c "print(open('changelog.md', 'r').read().split('\n')[0].split(' ')[2].replace(':', ''))")
+          # The release tag is always the CLI version: the first "# deew X:" heading.
+          # GUI/web changes have their own "# deew-gui/web X:" headings and no tag.
+          version=$(sed -nE 's/^# deew ([^ :]+)( - [0-9]{4}\.[0-9]{2}\.[0-9]{2}\.)?:$/\1/p' changelog.md | head -n 1)
+          gui_version=$(sed -nE 's/^# deew-gui\/web ([^ :]+)( - [0-9]{4}\.[0-9]{2}\.[0-9]{2}\.)?:$/\1/p' changelog.md | head -n 1)
           if [ -z "$version" ]; then
-            echo "::error::Could not read the version from changelog.md"
+            echo "::error::Could not read the CLI version (# deew X:) from changelog.md"
             exit 1
           fi
 
@@ -77,12 +82,34 @@ jobs:
             fi
           fi
 
-          echo "cli=$cli, gui_web=$gui_web, macos=$macos, version=$version"
+          if [ "$gui_web" = "true" ]; then
+            if [ -z "$gui_version" ]; then
+              echo "::error::Could not read the GUI/web version (# deew-gui/web X:) from changelog.md"
+              exit 1
+            fi
+            for toml in gui/src-tauri/Cargo.toml gui/web/Cargo.toml; do
+              gui_crate=$(python3 -c "import sys, tomllib; print(tomllib.load(open(sys.argv[1], 'rb'))['package']['version'])" "$toml")
+              echo "changelog.md: $gui_version, $toml: $gui_crate"
+              if [ "$gui_version" != "$gui_crate" ]; then
+                echo "::error::$toml version ($gui_crate) doesn't match changelog.md ($gui_version)"
+                exit 1
+              fi
+            done
+          fi
+
+          # A GUI/web only run updates the release of the CLI version in place.
+          if [ "$cli" != "true" ] && ! gh release view "$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Release $version doesn't exist yet: build the CLI too"
+            exit 1
+          fi
+
+          echo "cli=$cli, gui_web=$gui_web, macos=$macos, version=$version, gui_version=$gui_version"
           {
             echo "cli=$cli"
             echo "gui_web=$gui_web"
             echo "macos=$macos"
             echo "version=$version"
+            echo "gui_version=$gui_version"
           } >> "$GITHUB_OUTPUT"
 
       - name: Notify Telegram (build started)
@@ -91,6 +118,7 @@ jobs:
           TG_CH1: ${{ secrets.TG_CH1 }}
           TG_CH2: ${{ secrets.TG_CH2 }}
           VERSION: ${{ steps.setup.outputs.version }}
+          GUI_VERSION: ${{ steps.setup.outputs.gui_version }}
           CLI: ${{ steps.setup.outputs.cli }}
           GUI_WEB: ${{ steps.setup.outputs.gui_web }}
           MACOS: ${{ steps.setup.outputs.macos }}
@@ -98,7 +126,7 @@ jobs:
           for chat in "$TG_CH1" "$TG_CH2"; do
             [ -n "$chat" ] || continue
             python3 dev_scripts/telegram.py start --token "$TG_TOKEN" --chat "$chat" \
-              --version "$VERSION" --cli "$CLI" --gui-web "$GUI_WEB" --macos "$MACOS" \
+              --version "$VERSION" --gui-version "$GUI_VERSION" --cli "$CLI" --gui-web "$GUI_WEB" --macos "$MACOS" \
               --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
               || echo "::warning::Posting the build started message to Telegram failed"
           done
@@ -488,14 +516,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.setup.outputs.version }}
+          CLI: ${{ needs.setup.outputs.cli }}
+          GUI_WEB: ${{ needs.setup.outputs.gui_web }}
         run: |
           repo="$GITHUB_REPOSITORY"
-          python3 -c "print('\n'.join(open('changelog.md', 'r').read().split('\n\n# deew')[0].split('\n')[1:]))" > changelog.txt
           if gh release view "$TAG" --repo "$repo" > /dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$repo" --notes-file changelog.txt
-            echo "Updated the description of release $TAG from changelog.md"
+            echo "Release $TAG exists, its description is rewritten at the end"
           else
-            gh release create "$TAG" --repo "$repo" --target "$GITHUB_SHA" --title "$TAG" --notes-file changelog.txt
+            # Preliminary description from what is known now, rewritten by "Write the release notes".
+            python3 dev_scripts/versions.py --tag "$TAG" --repo "$repo" --cli "$CLI" --gui-web "$GUI_WEB" --only-built --out versions.json
+            ls dist > assets.txt
+            python3 dev_scripts/telegram.py notes --version "$TAG" --repo "$repo" --assets assets.txt --versions-json versions.json > notes.md
+            gh release create "$TAG" --repo "$repo" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
             echo "Created release $TAG"
           fi
 
@@ -517,10 +549,10 @@ jobs:
               | grep -Fx $(printf -- '-e %s ' $2) || true
           }
 
-          # copy_set REQUIRED OPTIONAL: copy these files from the newest other release that has any of them.
+          # copy_set REQUIRED OPTIONAL [KIND]: copy these files from the newest other release that has any of them.
           # Missing required files are an error, missing optional ones are not.
           copy_set() {
-            local req="$1" opt="$2" all from tag assets have copy file
+            local req="$1" opt="$2" kind="${3:-}" all from tag assets have copy file
             all="$req $opt"
 
             # Releases are listed newest first: take the first other one that has the files.
@@ -540,6 +572,9 @@ jobs:
               fi
               return
             fi
+
+            # KIND (cli or gui): the release the files of this component come from, for versions.json.
+            [ -n "$kind" ] && echo "$from" > "from_$kind.txt"
 
             assets=$(wanted_assets "$from" "$all")
             for file in $req; do
@@ -575,39 +610,30 @@ jobs:
 
           # Built components only need their macOS files when macOS was not built.
           if [ "$CLI" != "true" ]; then
-            copy_set "deew deew.exe" "deew-macos"
+            copy_set "deew deew.exe" "deew-macos" cli
           elif [ "$MACOS" != "true" ]; then
             copy_set "" "deew-macos"
           fi
 
           if [ "$GUI_WEB" != "true" ]; then
-            copy_set "deew-gui deew-web deew-gui.exe deew-web.exe" "deew-gui-macos.zip deew-web-macos"
+            copy_set "deew-gui deew-web deew-gui.exe deew-web.exe" "deew-gui-macos.zip deew-web-macos" gui
           elif [ "$MACOS" != "true" ]; then
             copy_set "" "deew-gui-macos.zip deew-web-macos"
           fi
 
           exit "$fail"
 
-      # Component versions of the sources of this run, on every release run.
+      # Component versions and build times, on every release run.
       - name: Upload built files
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.setup.outputs.version }}
+          CLI: ${{ needs.setup.outputs.cli }}
+          GUI_WEB: ${{ needs.setup.outputs.gui_web }}
         run: |
-          python3 - <<'PY'
-          import json, tomllib
-          def version(path):
-              with open(path, "rb") as f:
-                  return tomllib.load(f)["package"]["version"]
-          versions = {
-              "deew": version("Cargo.toml"),
-              "deew-gui": version("gui/src-tauri/Cargo.toml"),
-              "deew-web": version("gui/web/Cargo.toml"),
-          }
-          with open("versions.json", "w") as f:
-              json.dump(versions, f, indent=2)
-              f.write("\n")
-          PY
+          python3 dev_scripts/versions.py --tag "$TAG" --repo "$GITHUB_REPOSITORY" --cli "$CLI" --gui-web "$GUI_WEB" \
+            --cli-from "$(cat from_cli.txt 2>/dev/null || true)" --gui-from "$(cat from_gui.txt 2>/dev/null || true)" \
+            --out versions.json
           cat versions.json
           gh release upload "$TAG" dist/* versions.json --repo "$GITHUB_REPOSITORY" --clobber
 
@@ -618,7 +644,7 @@ jobs:
         run: |
           repo="$GITHUB_REPOSITORY"
           gh release view "$TAG" --repo "$repo" --json assets -q '.assets[].name' > assets.txt
-          python3 dev_scripts/telegram.py notes --version "$TAG" --repo "$repo" --assets assets.txt > notes.md
+          python3 dev_scripts/telegram.py notes --version "$TAG" --repo "$repo" --assets assets.txt --versions-json versions.json > notes.md
           gh release edit "$TAG" --repo "$repo" --notes-file notes.md
           echo "Updated the description of release $TAG"
 
@@ -639,6 +665,7 @@ jobs:
           TG_CH2: ${{ secrets.TG_CH2 }}
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.setup.outputs.version }}
+          GUI_VERSION: ${{ needs.setup.outputs.gui_version }}
           CLI: ${{ needs.setup.outputs.cli }}
           GUI_WEB: ${{ needs.setup.outputs.gui_web }}
           MACOS: ${{ needs.setup.outputs.macos }}
@@ -649,7 +676,7 @@ jobs:
           for chat in "$TG_CH1" "$TG_CH2"; do
             [ -n "$chat" ] || continue
             python dev_scripts/telegram.py done --token "$TG_TOKEN" --chat "$chat" \
-              --version "$VERSION" --cli "$CLI" --gui-web "$GUI_WEB" --macos "$MACOS" \
+              --version "$VERSION" --gui-version "$GUI_VERSION" --cli "$CLI" --gui-web "$GUI_WEB" --macos "$MACOS" \
               --started-at "$started" --assets assets.txt --repo "$GITHUB_REPOSITORY" \
               || echo "::warning::Posting the release to Telegram failed"
           done
@@ -657,7 +684,11 @@ jobs:
       - name: Posting changelog to Doom9
         env:
           DOOM9_PASSWORD: ${{ secrets.DOOM9_PASSWORD }}
-        run: python dev_scripts/doom9.py "$DOOM9_PASSWORD" || echo "::warning::Posting changelog to Doom9 failed"
+          VERSION: ${{ needs.setup.outputs.version }}
+          GUI_VERSION: ${{ needs.setup.outputs.gui_version }}
+          CLI: ${{ needs.setup.outputs.cli }}
+          GUI_WEB: ${{ needs.setup.outputs.gui_web }}
+        run: python dev_scripts/doom9.py "$DOOM9_PASSWORD" --version "$VERSION" --gui-version "$GUI_VERSION" --cli "$CLI" --gui-web "$GUI_WEB" || echo "::warning::Posting changelog to Doom9 failed"
 
       - name: Delete build artifacts of this run
         env:

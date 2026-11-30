@@ -132,6 +132,8 @@ export interface RunClientHandlers {
   onProgress: (line: string) => void
   /** The socket closed; `opened` is false if it never got connected. */
   onClose?: (opened: boolean) => void
+  /** The connection came up (true) or went down (false); only on changes. */
+  onConnection?: (connected: boolean) => void
 }
 
 export interface RunClientOptions {
@@ -158,6 +160,7 @@ export class RunClient {
   private lastMessageAt = 0
   private watchdog: ReturnType<typeof setInterval> | undefined
   private waiters: ((connected: boolean) => void)[] = []
+  private reported = false
 
   constructor(options: RunClientOptions) {
     this.options = options
@@ -180,6 +183,7 @@ export class RunClient {
     clearInterval(this.watchdog)
     this.watchdog = undefined
     this.dropSocket()
+    this.reported = false
     this.settleWaiters(false)
   }
 
@@ -199,6 +203,12 @@ export class RunClient {
       const timer = setTimeout(() => settle(false), timeoutMs)
       this.waiters.push(settle)
     })
+  }
+
+  private report(connected: boolean): void {
+    if (this.reported === connected) return
+    this.reported = connected
+    this.options.handlers.onConnection?.(connected)
   }
 
   private settleWaiters(value: boolean): void {
@@ -231,7 +241,10 @@ export class RunClient {
   private reconnectNow(): void {
     clearTimeout(this.timer)
     const opened = this.openedOnce
-    if (this.dropSocket()) this.options.handlers.onClose?.(opened)
+    if (this.dropSocket()) {
+      this.report(false)
+      this.options.handlers.onClose?.(opened)
+    }
     this.delay = (this.options.backoff ?? DEFAULT_BACKOFF).initial
     this.open()
   }
@@ -260,6 +273,7 @@ export class RunClient {
       this.lastMessageAt = Date.now()
       this.delay = (this.options.backoff ?? DEFAULT_BACKOFF).initial
       this.settleWaiters(true)
+      this.report(true)
     }
     socket.onmessage = (event) => {
       this.lastMessageAt = Date.now()
@@ -268,6 +282,7 @@ export class RunClient {
     socket.onclose = () => {
       if (this.socket !== socket) return
       this.socket = null
+      this.report(false)
       this.options.handlers.onClose?.(opened)
       if (!this.stopped) this.scheduleReconnect()
     }

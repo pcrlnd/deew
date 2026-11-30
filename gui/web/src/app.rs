@@ -1,5 +1,6 @@
 //! The HTTP application: routes, security middleware and the run WebSocket.
 
+use crate::activity;
 use crate::auth::{self, Sessions};
 use crate::config::Credentials;
 use crate::job::{Event, Job};
@@ -240,6 +241,7 @@ async fn login(State(state): State<Shared>, body: Bytes) -> Result<Response, Api
         .await
         .map_err(|_| ApiError::internal("server shutting down"))?;
     let remember = body.remember.clone();
+    let user = activity::clean(&body.user);
     let ok = tokio::task::spawn_blocking(move || {
         auth::check_credentials(&creds, &body.user, &body.pass)
     })
@@ -247,6 +249,7 @@ async fn login(State(state): State<Shared>, body: Bytes) -> Result<Response, Api
     .map_err(|_| ApiError::internal("login check failed"))?;
     drop(permit);
     if !ok {
+        activity::log(&format!("login failed - {user}"));
         tokio::time::sleep(state.login_fail_delay).await;
         return Err(ApiError::new(
             StatusCode::UNAUTHORIZED,
@@ -259,6 +262,7 @@ async fn login(State(state): State<Shared>, body: Bytes) -> Result<Response, Api
         .create_with_lifetime(lifetime)
         .map_err(ApiError::internal)?;
     let cookie = cookie_header(&auth::session_cookie(&token, max_age, cookies_secure()))?;
+    activity::log(&format!("{user} logged in"));
     let mut response = StatusCode::NO_CONTENT.into_response();
     response.headers_mut().insert(header::SET_COOKIE, cookie);
     Ok(response)
@@ -266,6 +270,11 @@ async fn login(State(state): State<Shared>, body: Bytes) -> Result<Response, Api
 
 async fn logout(State(state): State<Shared>, headers: HeaderMap) -> Result<Response, ApiError> {
     if let Some(token) = session_token(&headers) {
+        if let Some(creds) = &state.auth
+            && state.sessions.is_valid(&token)
+        {
+            activity::log(&format!("{} logged out", activity::clean(&creds.user)));
+        }
         state.sessions.remove(&token);
     }
     let cookie = cookie_header(&auth::clear_cookie(cookies_secure()))?;
