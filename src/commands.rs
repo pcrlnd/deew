@@ -923,10 +923,9 @@ pub fn measure_atmos_args(tool: &str, atmos: &str) -> Vec<String> {
 
 /// truehdd: decodes the Atmos presentation to `<output_prefix>.atmos` (and
 /// `.atmos.metadata`, `.atmos.audio`). `warp_mode` and `bed_conform` are
-/// passed only when set. For a file input (not `-`) `--progress` is added:
-/// truehdd only counts the frames, which deew uses for the progress of raw
-/// inputs, when a progress bar is asked for; it draws nothing when stderr is
-/// not a terminal.
+/// passed only when set. The log is JSON (`--log-format json`, a global
+/// option) and `--progress` makes truehdd log a progress record every second
+/// or so, for files and for the stdin alike.
 pub fn decode_args(
     truehdd: &str,
     input: &str,
@@ -934,10 +933,16 @@ pub fn decode_args(
     warp_mode: Option<WarpMode>,
     bed_conform: bool,
 ) -> Vec<String> {
-    let mut args = strings(&[truehdd, "decode", "--presentation", "3", "--json"]);
-    if input != "-" {
-        args.push("--progress".to_string());
-    }
+    let mut args = strings(&[
+        truehdd,
+        "--log-format",
+        "json",
+        "decode",
+        "--presentation",
+        "3",
+        "--json",
+        "--progress",
+    ]);
     if let Some(mode) = warp_mode {
         args.push("--warp-mode".to_string());
         args.push(mode.name().to_string());
@@ -1183,7 +1188,7 @@ mod tests {
                 &decode_args("truehdd", "-", "/t/a", None, false),
                 true
             )),
-            "truehdd decode --presentation 3 --json --output-path [output] -"
+            "truehdd --log-format json decode --presentation 3 --json --progress --output-path [output] -"
         );
     }
 
@@ -2536,6 +2541,8 @@ mod tests {
             decode_args("truehdd", "/in/a.thd", "/t/a", None, false),
             v(&[
                 "truehdd",
+                "--log-format",
+                "json",
                 "decode",
                 "--presentation",
                 "3",
@@ -2556,6 +2563,8 @@ mod tests {
             ),
             v(&[
                 "truehdd",
+                "--log-format",
+                "json",
                 "decode",
                 "--presentation",
                 "3",
@@ -2568,21 +2577,23 @@ mod tests {
                 "/in/a.thd"
             ])
         );
-        assert!(
-            decode_args("truehdd", "/in/a.thd", "/t/a", None, false)
-                .contains(&"--progress".to_string())
-        );
-        assert!(
-            !decode_args("truehdd", "-", "/t/a", None, false).contains(&"--progress".to_string())
-        );
+        for input in ["/in/a.thd", "-"] {
+            assert!(
+                decode_args("truehdd", input, "/t/a", None, false)
+                    .contains(&"--progress".to_string())
+            );
+        }
         assert_eq!(
             decode_args("truehdd", "-", "/t/a", None, true),
             v(&[
                 "truehdd",
+                "--log-format",
+                "json",
                 "decode",
                 "--presentation",
                 "3",
                 "--json",
+                "--progress",
                 "--bed-conform",
                 "--output-path",
                 "/t/a",
@@ -2593,10 +2604,13 @@ mod tests {
             decode_args("truehdd", "-", "/t/a", Some(WarpMode::Loro), true),
             v(&[
                 "truehdd",
+                "--log-format",
+                "json",
                 "decode",
                 "--presentation",
                 "3",
                 "--json",
+                "--progress",
                 "--warp-mode",
                 "loro",
                 "--bed-conform",

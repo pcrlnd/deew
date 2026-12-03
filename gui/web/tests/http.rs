@@ -11,10 +11,8 @@ use std::time::Duration;
 use tower::ServiceExt;
 
 fn state(auth_on: bool) -> Arc<AppState> {
-    let creds = auth_on.then(|| Credentials {
-        user: "bob".into(),
-        hash: auth::hash_password("secret").unwrap(),
-    });
+    let creds =
+        auth_on.then(|| Credentials::single("bob", &auth::hash_password("secret").unwrap()));
     let mut state = AppState::new(creds, true, None);
     state.login_fail_delay = Duration::from_millis(10);
     Arc::new(state)
@@ -94,6 +92,34 @@ async fn session_without_auth() {
         body_json(r).await,
         serde_json::json!({"authRequired": false, "authenticated": true})
     );
+}
+
+#[tokio::test]
+async fn several_users_log_in_with_their_own_password() {
+    let creds = Credentials {
+        users: vec![
+            ("bob".into(), auth::hash_password("secret").unwrap()),
+            ("alice".into(), auth::hash_password("other").unwrap()),
+        ],
+    };
+    let mut st = AppState::new(Some(creds), true, None);
+    st.login_fail_delay = Duration::from_millis(10);
+    let app = router(Arc::new(st));
+    for (user, pass, ok) in [
+        ("bob", "secret", true),
+        ("alice", "other", true),
+        ("bob", "other", false),
+        ("alice", "secret", false),
+        ("carol", "secret", false),
+    ] {
+        let r = send(&app, login_request(user, pass)).await;
+        let want = if ok {
+            StatusCode::NO_CONTENT
+        } else {
+            StatusCode::UNAUTHORIZED
+        };
+        assert_eq!(r.status(), want, "{user}/{pass}");
+    }
 }
 
 #[tokio::test]
@@ -320,10 +346,8 @@ fn settings_request(method: &str, body: &str) -> Request<Body> {
 }
 
 fn state_with_config(auth_on: bool, config: &std::path::Path) -> Arc<AppState> {
-    let creds = auth_on.then(|| Credentials {
-        user: "bob".into(),
-        hash: auth::hash_password("secret").unwrap(),
-    });
+    let creds =
+        auth_on.then(|| Credentials::single("bob", &auth::hash_password("secret").unwrap()));
     let mut state = AppState::new(creds, true, None);
     state.config_path = Some(config.to_path_buf());
     Arc::new(state)
@@ -335,7 +359,7 @@ async fn settings_report_the_dd_filter_defaults_of_the_config() {
     let config = dir.path().join("config.toml");
     std::fs::write(
         &config,
-        "surround_phase_shift = false\nlow_pass_filter = 'x'\nsurround_3db_attenuation = true\ntruehdd_warp_mode = 'prologiciix'\ntruehdd_bed_conform = true\n[output]\ntemplate = '{stem}.{lang}'\n",
+        "config_version = 2\n[defaults]\nsurround_phase_shift = false\nlow_pass_filter = 'x'\nsurround_3db_attenuation = true\ntruehdd_warp_mode = 'prologiciix'\ntruehdd_bed_conform = true\noutput_template = '{stem}.{lang}'\n",
     )
     .unwrap();
     let app = router(state_with_config(false, &config));
@@ -354,7 +378,7 @@ async fn settings_report_the_dd_filter_defaults_of_the_config() {
 async fn settings_round_trip() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
-    std::fs::write(&config, "# my config\nkeep = 'me'\n").unwrap();
+    std::fs::write(&config, "# my config\nconfig_version = 2\nkeep = 'me'\n").unwrap();
     let app = router(state_with_config(false, &config));
 
     let r = send(&app, get("/api/settings").body(Body::empty()).unwrap()).await;
@@ -371,7 +395,10 @@ async fn settings_round_trip() {
     let r = send(&app, settings_request("POST", r#"{"progress":"native"}"#)).await;
     assert_eq!(r.status(), StatusCode::NO_CONTENT);
     let saved = std::fs::read_to_string(&config).unwrap();
-    assert!(saved.starts_with("# my config\nkeep = 'me'\n"), "{saved}");
+    assert!(
+        saved.starts_with("# my config\nconfig_version = 2\nkeep = 'me'\n"),
+        "{saved}"
+    );
     assert!(saved.contains("progress = 'native'"), "{saved}");
 
     let r = send(&app, get("/api/settings").body(Body::empty()).unwrap()).await;
@@ -385,9 +412,13 @@ async fn settings_round_trip() {
     let r = send(&app, settings_request("POST", body)).await;
     assert_eq!(r.status(), StatusCode::NO_CONTENT);
     let saved = std::fs::read_to_string(&config).unwrap();
-    assert!(saved.contains("[output]"), "{saved}");
-    assert!(saved.contains("path = 'C:\\Users\\pc\\Music'"), "{saved}");
-    assert!(saved.contains("to_input = true"), "{saved}");
+    assert!(saved.contains("[defaults]"), "{saved}");
+    assert!(saved.contains("[gui_web]"), "{saved}");
+    assert!(
+        saved.contains("output_path = 'C:\\Users\\pc\\Music'"),
+        "{saved}"
+    );
+    assert!(saved.contains("output_to_input = true"), "{saved}");
     let r = send(&app, get("/api/settings").body(Body::empty()).unwrap()).await;
     assert_eq!(
         body_json(r).await,
@@ -422,6 +453,25 @@ async fn settings_errors() {
         assert!(body_json(r).await["error"].is_string());
     }
 
+    // an old-layout config.toml is not written
+    std::fs::write(&config, "[gui]\nprogress = 'cli'\n").unwrap();
+    let r = send(&app, settings_request("POST", r#"{"progress":"native"}"#)).await;
+    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        body_json(r).await["error"]
+            .as_str()
+            .unwrap()
+            .contains("old layout")
+    );
+    assert_eq!(
+        std::fs::read_to_string(&config).unwrap(),
+        "[gui]\nprogress = 'cli'\n"
+    );
+    // ... but it is still read
+    std::fs::write(&config, "[gui]\nprogress = 'native'\n").unwrap();
+    let r = send(&app, get("/api/settings").body(Body::empty()).unwrap()).await;
+    assert_eq!(body_json(r).await["progress"], "native");
+
     // invalid config.toml is reported and left alone
     std::fs::write(&config, "a = [\n").unwrap();
     let r = send(&app, settings_request("POST", r#"{"progress":"native"}"#)).await;
@@ -439,7 +489,7 @@ async fn settings_errors() {
 async fn settings_need_login_and_same_origin() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
-    std::fs::write(&config, "a = 1\n").unwrap();
+    std::fs::write(&config, "config_version = 2\n").unwrap();
     let app = router(state_with_config(true, &config));
 
     let r = send(&app, get("/api/settings").body(Body::empty()).unwrap()).await;
@@ -453,7 +503,10 @@ async fn settings_need_login_and_same_origin() {
     req.headers_mut()
         .insert(header::ORIGIN, "http://evil.com".parse().unwrap());
     assert_eq!(send(&app, req).await.status(), StatusCode::FORBIDDEN);
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), "a = 1\n");
+    assert_eq!(
+        std::fs::read_to_string(&config).unwrap(),
+        "config_version = 2\n"
+    );
 }
 
 // ---------------------------------------------------------------- websocket

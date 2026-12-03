@@ -185,13 +185,14 @@ fn template() -> String {
 
 #[test]
 fn template_matches_python() {
-    // The template is dumped from the Python source; spot-check its shape.
+    // spot-check the shape of the template (the v2 layout)
     let t = template();
-    assert!(t.starts_with("# deew looks for the programs next to the deew executable first, then in your system PATH:\n"));
-    assert!(t.contains("max_instances = '50%'\n"));
-    assert!(t.contains("    other = true\n"));
+    assert!(t.starts_with("# Config documentation:\n"));
+    assert!(t.contains("\nconfig_version = 2\n"));
+    assert!(t.contains("max_instances = '50%'"));
+    assert!(t.contains("\n[defaults.bitrates]"));
     assert!(t.ends_with(
-        "[gui]\n    progress = 'cli'\n    scaling = '100%'\n    use_system_font = false\n    theme = 'system'\n    minimum_output_height = 320\n    title_bar = 'custom'\n"
+        "[gui_web.web_users] # name = 'hash' from deew-web --hash-password, empty: no login\n"
     ));
 }
 
@@ -429,19 +430,91 @@ mod linux {
 
     #[test]
     fn missing_keys_are_listed() {
-        let (out, text) = with_config("logo = 0\ntemp_path = ''\n", &["-i", "x.mkv"]);
+        let (out, text) = with_config("config_version = 2\nlogo = 0\n", &["-i", "x.mkv"]);
         assert_eq!(out.status.code(), Some(1), "{text}");
         assert_eq!(
             text,
             "ERROR: the following keys are missing from your config file: \
-max_instances, default_bitrates, summary_sections.\n\
+summary_sections, defaults.\n\
 Update your config file.\n"
         );
     }
 
+    const V1_CONFIG: &str = include_str!("fixtures/config_v1.toml");
+
+    #[test]
+    fn an_old_config_is_migrated_on_load() {
+        let sb = Sandbox::new();
+        std::fs::write(
+            sb.config(),
+            V1_CONFIG.replace("max_instances = '50%'", "max_instances = 3"),
+        )
+        .unwrap();
+        let out = sb.run(&["-k"], "");
+        let text = stdout(&out);
+        assert_eq!(out.status.code(), Some(2), "{text}");
+        assert!(
+            text.contains(
+                "config.toml was updated to the new layout, the old one was saved as config_v1.toml\n"
+            ),
+            "{text}"
+        );
+        let backup = sb.dir.path().join("config_v1.toml");
+        assert_eq!(
+            std::fs::read_to_string(&backup).unwrap(),
+            V1_CONFIG.replace("max_instances = '50%'", "max_instances = 3")
+        );
+        let new = std::fs::read_to_string(sb.config()).unwrap();
+        assert!(new.contains("\nconfig_version = 2\n"), "{new}");
+        assert!(
+            new.contains("    max_instances = 3 # parallel encodes"),
+            "{new}"
+        );
+        // the next run only loads it
+        let out = sb.run(&["-k"], "");
+        assert!(!stdout(&out).contains("updated to the new layout"));
+        assert_eq!(std::fs::read_to_string(sb.config()).unwrap(), new);
+    }
+
+    #[test]
+    fn migrate_config_option() {
+        let sb = Sandbox::new();
+        std::fs::write(sb.config(), V1_CONFIG).unwrap();
+        let out = sb.run(&["--migrate-config"], "");
+        assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
+        assert!(stdout(&out).contains("config.toml was updated to the new layout"));
+        assert!(sb.dir.path().join("config_v1.toml").exists());
+        let out = sb.run(&["--migrate-config"], "");
+        assert_eq!(out.status.code(), Some(0));
+        assert!(
+            stdout(&out).contains("already up to date"),
+            "{}",
+            stdout(&out)
+        );
+        // a broken old config: an error, nothing touched
+        std::fs::write(sb.config(), "truehdd_warp_mode = 'x'\n").unwrap();
+        let out = sb.run(&["--migrate-config"], "");
+        assert_ne!(out.status.code(), Some(0));
+        assert_eq!(
+            std::fs::read_to_string(sb.config()).unwrap(),
+            "truehdd_warp_mode = 'x'\n"
+        );
+        assert!(!sb.dir.path().join("config_v1_2.toml").exists());
+    }
+
+    #[test]
+    fn unsupported_config_version_is_an_error() {
+        let (out, text) = with_config(
+            &template().replace("config_version = 2", "config_version = 3"),
+            &["-i", "x.mkv"],
+        );
+        assert_eq!(out.status.code(), Some(1), "{text}");
+        assert!(text.contains("unsupported config_version 3"), "{text}");
+    }
+
     #[test]
     fn logo_is_printed_before_the_key_check() {
-        let (out, text) = with_config("logo = 2\n", &["-i", "x.mkv"]);
+        let (out, text) = with_config("config_version = 2\nlogo = 3\n", &["-i", "x.mkv"]);
         assert_eq!(out.status.code(), Some(1), "{text}");
         assert!(
             text.starts_with(" ▄▄▄▄▄  ▄▄▄▄▄ ▄▄▄▄▄ ▄▄  ▄▄  ▄▄\n"),
@@ -452,7 +525,7 @@ Update your config file.\n"
             "{text}"
         );
         // out of range: no logo
-        let (_, text) = with_config("logo = 12\n", &["-i", "x.mkv"]);
+        let (_, text) = with_config("config_version = 2\nlogo = 12\n", &["-i", "x.mkv"]);
         assert!(text.starts_with("ERROR:"), "{text}");
     }
 

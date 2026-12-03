@@ -12,8 +12,12 @@
   font-style: normal;
   font-display: block;
   font-weight: 100 700;
-  src: url("../node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+  src: url("../node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-ext-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
@@ -21,8 +25,12 @@
   font-style: normal;
   font-display: block;
   font-weight: 100 700;
-  src: url("../node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+  src: url("../node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -30,8 +38,12 @@
   font-style: normal;
   font-display: block;
   font-weight: 400;
-  src: url("../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-400-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+  src: url("../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-400-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
@@ -39,8 +51,12 @@
   font-style: normal;
   font-display: block;
   font-weight: 400;
-  src: url("../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+  src: url("../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -174,7 +190,10 @@
    plain html/body styles (e.g. when previewed inside another page). */
 html.dark {
   color-scheme: dark;
-  /* Keep anchor targets clear of the sticky top bar. */
+}
+
+/* Keep anchor targets clear of the sticky top bar. */
+html {
   scroll-padding-top: 4rem;
 }
 
@@ -186,3 +205,76 @@ html.dark body {
   line-height: inherit;
 }
 
+/* Clickable headings (components/anchor-heading.tsx). */
+[data-anchor-heading] {
+  scroll-margin-top: 5rem;
+}
+
+.heading-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-anchor-heading] .heading-anchor-icon {
+  width: 0.75em;
+  height: 0.75em;
+  flex: none;
+  color: var(--muted-foreground);
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.heading-anchor:hover .heading-anchor-icon,
+.heading-anchor:focus-visible .heading-anchor-icon {
+  opacity: 1;
+}
+
+.heading-anchor:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Getting started platform tabs: brand colour on hover, keyboard focus and
+   when selected. Unlayered so it wins over the tabs utilities. */
+.platform-tab {
+  transition:
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.platform-tab-windows {
+  --tab-color: #0078d4;
+}
+.platform-tab-linux {
+  --tab-color: #a66a0f;
+}
+.platform-tab-macos {
+  --tab-color: #48484a;
+}
+.platform-tab-source {
+  --tab-color: #ce422b;
+}
+
+.dark .platform-tab-windows {
+  --tab-color: #4cc2ff;
+}
+.dark .platform-tab-linux {
+  --tab-color: #fcc624;
+}
+.dark .platform-tab-macos {
+  --tab-color: #d1d1d6;
+}
+.dark .platform-tab-source {
+  --tab-color: #dea584;
+}
+
+.platform-tab:hover,
+.platform-tab:focus-visible,
+.platform-tab[data-active] {
+  color: var(--tab-color);
+}

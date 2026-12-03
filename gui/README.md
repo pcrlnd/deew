@@ -61,14 +61,15 @@ CLI). Options: `--host <addr>` and `--port <n>` (default `127.0.0.1:8765`).
 Login is optional. To require it, add to the CLI's config:
 
 ```toml
-[deew_web]
-    user = 'me'
-    pass = '$argon2id$...'
+[gui_web.web_users]
+    me = '$argon2id$...'
+    anna = '$argon2id$...'
 ```
 
 and create the hash with `deew-web --hash-password` (asks for the password
-twice, prints the line to paste). User and pass must be set together; with
-both empty there is no login.
+twice, prints the line to paste). Each line is `name = 'hash'`, any number of
+users can be added and each one logs in with their own password; with an empty
+or missing `[gui_web.web_users]` there is no login.
 
 Security notes:
 
@@ -100,9 +101,8 @@ the GUI view). The choice is saved in the CLI's config (same in `deew-web`), in 
 section, and can also be edited by hand:
 
 ```toml
-[gui]
+[gui_web]
     progress = 'cli' # or 'native'
-    output = '' # output directory (-o), empty: home folder
     scaling = '100%' # window zoom of deew-gui, '80%' to '150%'
     use_system_font = false # true: the system's font instead of IBM Plex Sans
 ```
@@ -114,9 +114,9 @@ use the operating system's font instead of the bundled IBM Plex Sans (both
 `deew-gui` and `deew-web`; the terminal keeps its monospace font). The GUI never
 changes these two keys, edit them by hand.
 
-The Output directory field is saved there too (`output`) and loaded on startup.
+The Output directory field is saved there too (`defaults.output_path`) and loaded on startup.
 
-The toggle only edits an existing `config.toml` (run deew once to create it);
+The toggle only edits an existing `config.toml` ([format](../config.md); run deew once to create it);
 otherwise it shows "Setting not saved". The GUI mode reads progress events that
 the CLI writes when `DEEW_EVENTS_FILE` is set, so it needs deew 5.0.0 or newer (`deew-gui`/`deew-web` 0.5.0 and newer).
 Both `deew-gui` and `deew-web` run the `deew` binary next to them; with an older
@@ -140,7 +140,7 @@ running one.
   runs, and an encode cannot start while one of them runs. The backends enforce
   this too.
 - Generate config always asks first: it overwrites `config.toml` with the
-  defaults, including the `[gui]` settings, the default bitrates and the
+  defaults, including the `[gui_web]` settings, the default bitrates and the
   `deew-web` login.
 - Only these fixed flags are accepted by the backends (`-h`, `-fh`, `-v`, `-cl`,
   `-lb`, `-pl`, `-c`, `-gc`, `-gt`), never other arguments. `deew-web` serves them
@@ -154,25 +154,24 @@ TrueHD. The options form follows the CLI rules: `-dm` is only available for
 DD/DDP/AC4/AAC, `-dn` for DD/DDP/AC4, and the Atmos formats (TrueHD Atmos input,
 decoded with truehdd) have neither `-dm` nor `-mo`. In GUI output the Atmos
 formats show an extra decode stage for truehdd. The tools themselves (DEE 6.7,
-truehdd, dee_shim) go next to the CLI or in your PATH, see the [main readme](../README.md).
+truehdd, dee_shim) go next to the CLI or in your PATH, see the [installation notes](../install_build.md#where-deew-looks-for-the-programs).
 
 The "Surround phase shift" (`-sps`), "LFE low-pass filter" (`-lpf`) and
 "Surround 3 dB attenuation" (`-s3a`) checkboxes show the config's values
-(`surround_phase_shift`, `low_pass_filter`, `surround_3db_attenuation`) and a
+(`defaults.surround_phase_shift`, `defaults.low_pass_filter`, `defaults.surround_3db_attenuation`) and a
 flag is only passed when you change one for the run. Phase shift is for
 DD/DDP/DDP Atmos, `-lpf` for DD/DDP only and `-s3a` for DD/DDP/TrueHD (the CLI
 asks first for TrueHD, because the output won't be identical to the source, and
 the question appears in the prompt pop-up / terminal); elsewhere they are greyed out.
 
 The "Warp mode" select (`-wm`) and the "Bed conform" checkbox (`-bc`) show the
-config's values (`truehdd_warp_mode`, `truehdd_bed_conform`) in the same way; they
+config's values (`defaults.truehdd_warp_mode`, `defaults.truehdd_bed_conform`) in the same way; they
 are for DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only, elsewhere
 they are greyed out.
 
 The "Output name" field (`-on`) names the output of a single input file (greyed
 out with more files, after folders are expanded) and the "Output template" field
-(`-ot`) the outputs of all of them; it starts with the config's `[output]
-template` and is only passed when you change it. The name wins over the template,
+(`-ot`) the outputs of all of them; it starts with the config's `defaults.output_template` and is only passed when you change it. The name wins over the template,
 both are greyed out with Measure only. Under the fields the output names of the
 first files are shown as deew will make them, the same rules as the CLI.
 

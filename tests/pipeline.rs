@@ -174,13 +174,18 @@ if [ -z "$FAKE_NO_OUTPUT" ]; then printf 'fake %s' "$tool" > "$output"; fi
 echo "Exit code: 0"
 "#;
 
-/// A fake truehdd: `--version`, and `decode` writes the three `.atmos` files.
-/// `FAKE_SHORT` makes it report far less audio than the input has, `FAKE_NO_ATMOS` leaves the Atmos presentation out of the result,
-/// `FAKE_FAIL_TOOL=truehdd` makes it fail.
+/// A fake truehdd 0.7.1: `--version`, and `decode` logs JSON on its stderr and
+/// writes the three `.atmos` files. `FAKE_SHORT` makes it report far less
+/// audio than the input has, `FAKE_NO_ATMOS` leaves the Atmos presentation
+/// out of the result, `FAKE_FAIL_TOOL=truehdd` makes it fail with an ERROR
+/// record, `FAKE_PROGRESS` logs a progress record half way and waits,
+/// `FAKE_SPLIT` writes a stream that is 5.1 for the first second and Atmos
+/// then, `FAKE_WARN_RULE` logs 120 identical conformance warnings and
+/// `FAKE_WARN_BED` a bed conform warning.
 const FAKE_TRUEHDD: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 if [ "$1" = "--version" ]; then
-  echo "truehdd 0.6.3 (truehd library 0.7.3) Built: fake"
+  echo "truehdd 0.7.1 (truehd library 0.8.1) Built: fake"
   exit 0
 fi
 { echo "---"; for a in "$@"; do printf '%s\n' "$a"; done; } >> "$dir/truehdd.args"
@@ -191,27 +196,47 @@ while [ $# -gt 0 ]; do
   shift
 done
 # the input is stdin: take everything ffmpeg sends
-if [ "$last" = "-" ]; then bytes=$(wc -c); echo "$bytes" > "$dir/truehdd.stdin"; fi
+total=100
+if [ "$last" = "-" ]; then bytes=$(wc -c); echo "$bytes" > "$dir/truehdd.stdin"; total=null; fi
+echo '{"ts":"t","lvl":"INFO","msg":"0.7.1 (truehd library 0.8.1) Built: fake"}' >&2
 if [ "$FAKE_FAIL_TOOL" = truehdd ]; then
-  echo '{"lvl":"ERROR","msg":"bad stream"}' >&2
+  echo '{"ts":"t","lvl":"ERROR","msg":"bad stream","code":"error.parse"}' >&2
   exit 4
 fi
-echo '{"lvl":"INFO","msg":"Found 100 extractable frames in 0.1s"}' >&2
-echo '{"lvl":"INFO","msg":"Creating audio file: x (1 bed channel + 11 objects)"}' >&2
+if [ -n "$FAKE_PROGRESS" ]; then
+  echo '{"ts":"t","lvl":"INFO","msg":"Decoded 50 frames (00:00:01.000)","event":"progress","frames":50,"samples":48000,"sampleRate":48000,"time":1,"totalFrames":'$total'}' >&2
+  sleep 1
+fi
+if [ -n "$FAKE_WARN_RULE" ]; then
+  i=0
+  while [ $i -lt 120 ]; do
+    echo '{"ts":"t","lvl":"WARN","msg":"hires output timing is invalid","code":"restart_header.invalid_hires_output_timing"}' >&2
+    i=$((i+1))
+  done
+fi
+if [ -n "$FAKE_WARN_BED" ]; then
+  echo '{"ts":"t","lvl":"WARN","msg":"Atmos metadata arrived after the probe range","code":"bed_conform.metadata_after_probe"}' >&2
+fi
+echo '{"ts":"t","lvl":"INFO","msg":"Decoded 100 frames (00:00:02.000)","event":"progress","frames":100,"samples":96000,"sampleRate":48000,"time":2,"totalFrames":'$total'}' >&2
 samples=96000
 if [ -n "$FAKE_SHORT" ]; then samples=8600; fi
+head='{"version":"0.7.1","input":"x","frames":100,"skippedFrames":0,"concealedFrames":0,"branches":0,"invalidBranches":0,"samples":'$samples',"sampleRate":48000,'
+atmos='"files":["'$prefix'.atmos","'$prefix'.atmos.metadata","'$prefix'.atmos.audio"]'
 if [ -n "$FAKE_NO_ATMOS" ]; then
   printf pcm > "$prefix.caf"
+  echo "$head"'"presentations":[{"index":1,"format":"caf","channels":6,"files":["'$prefix'.caf"],"segments":[{"startFrame":0,"startTime":0,"frames":100,"samples":'$samples',"sampleRate":48000,"format":"caf","channels":6,"bedChannels":null,"objects":null,"files":["'$prefix'.caf"]}]}]}'
+elif [ -n "$FAKE_SPLIT" ]; then
+  printf pcm > "$prefix.caf"
+  printf damf > "${prefix}_1200.atmos"
+  printf meta > "${prefix}_1200.atmos.metadata"
+  printf audio > "${prefix}_1200.atmos.audio"
+  split='"files":["'$prefix'_1200.atmos","'$prefix'_1200.atmos.metadata","'$prefix'_1200.atmos.audio"]'
+  echo "$head"'"presentations":[{"index":1,"format":"caf","channels":6,"files":["'$prefix'.caf"],"segments":[{"startFrame":0,"startTime":0,"frames":1200,"samples":48000,"sampleRate":48000,"format":"caf","channels":6,"bedChannels":null,"objects":null,"files":["'$prefix'.caf"]}]},{"index":3,"format":"damf","channels":25,'"$split"',"segments":[{"startFrame":1200,"startTime":1.0000000000003,"frames":1200,"samples":48000,"sampleRate":48000,"format":"damf","channels":25,"bedChannels":10,"objects":15,'"$split"'}]}]}'
 else
   printf damf > "$prefix.atmos"
   printf meta > "$prefix.atmos.metadata"
   printf audio > "$prefix.atmos.audio"
-fi
-head='{"version":"0.6.2","frames":100,"samples":'$samples',"sampleRate":48000,'
-if [ -n "$FAKE_NO_ATMOS" ]; then
-  echo "$head"'"presentations":[]}'
-else
-  echo "$head"'"presentations":[{"index":3,"format":"damf","channels":12}]}'
+  echo "$head"'"presentations":[{"index":3,"format":"damf","channels":12,'"$atmos"',"segments":[{"startFrame":0,"startTime":0,"frames":100,"samples":'$samples',"sampleRate":48000,"format":"damf","channels":12,"bedChannels":1,"objects":11,'"$atmos"'}]}]}'
 fi
 "#;
 
@@ -367,6 +392,12 @@ struct Env {
     dir: tempfile::TempDir,
 }
 
+/// The config text with `lines` added at the start of `[defaults]`.
+fn with_defaults(config: &str, lines: &str) -> String {
+    assert!(config.contains("[defaults]\n"));
+    config.replacen("[defaults]\n", &format!("[defaults]\n{lines}\n"), 1)
+}
+
 impl Env {
     /// `None` (and a printed note) if ffmpeg or ffprobe are missing.
     fn new() -> Option<Env> {
@@ -403,10 +434,11 @@ impl Env {
     /// Feed DEE through the pipe (the config of the tests turns it off).
     fn set_pipe(&self, on: bool) {
         let text = fs::read_to_string(self.config()).unwrap();
+        let mode = if on { "'always'" } else { "'never'" };
         fs::write(
             self.config(),
-            text.replace("pipe = false", &format!("pipe = {on}"))
-                .replace("pipe = true", &format!("pipe = {on}")),
+            text.replace("pipe = 'never'", &format!("pipe = {mode}"))
+                .replace("pipe = 'always'", &format!("pipe = {mode}")),
         )
         .unwrap();
     }
@@ -415,13 +447,12 @@ impl Env {
         fs::write(
             self.config(),
             format!(
-                "temp_path = '{}'\nlogo = 0\nmax_instances = 2\npipe = false\n\
-                 [default_bitrates]\ndd_1_0 = 128\ndd_2_0 = 256\ndd_5_1 = 640\n\
+                "config_version = 2\nlogo = 0\nsummary_sections = ['binaries', 'input_info', 'output_info', 'other']\n\
+                 [defaults]\ntemp_path = '{}'\nmax_instances = 2\npipe = 'never'\n\
+                 [defaults.bitrates]\ndd_1_0 = 128\ndd_2_0 = 256\ndd_5_1 = 640\n\
                  ddp_1_0 = 128\nddp_2_0 = 256\nddp_5_1 = 1024\nddp_7_1_standard = 1536\nddp_7_1_bluray = 1536\n\
                  ddp_atmos_streaming = 1024\nddp_atmos_standard = 1536\nddp_atmos_bluray = 1536\nac4_2_0 = 256\nac4_5_1 = 448\nac4_atmos = 448\n\
-                 aac_2_0 = 256\n\
-                 [summary_sections]\ndeew_info = false\nbinaries = true\ninput_info = true\n\
-                 output_info = true\nother = true\n",
+                 aac_2_0 = 256\n",
                 self.temp().display()
             ),
         )
@@ -729,7 +760,7 @@ fn ddp_51_default_and_cleanup() {
     assert_eq!(summary_row(&text, "Format"), "DDP");
     assert_eq!(summary_row(&text, "Channels"), "5.1");
     assert_eq!(summary_row(&text, "DEE version"), "6.7.0", "{text}");
-    assert_eq!(summary_row(&text, "truehdd version"), "0.6.3");
+    assert_eq!(summary_row(&text, "truehdd version"), "0.7.1");
     assert_eq!(summary_row(&text, "dee_shim version"), "0.5.0+g790d050");
     assert!(!summary_row(&text, "ffmpeg version").is_empty());
     // the output directory is listed in the Output section, cropped to the
@@ -903,7 +934,7 @@ fn config_can_turn_the_phase_shift_off() {
     let text = fs::read_to_string(env.config()).unwrap();
     fs::write(
         env.config(),
-        format!("surround_phase_shift = false\n{text}"),
+        with_defaults(&text, "surround_phase_shift = false"),
     )
     .unwrap();
     let e = |env: &Env| opt(&env.run("dee_ddp_encoder"), "-e").to_string();
@@ -966,7 +997,7 @@ fn sps_overrides_the_config_both_ways() {
     let text = fs::read_to_string(env.config()).unwrap();
     fs::write(
         env.config(),
-        format!("surround_phase_shift = false\n{text}"),
+        with_defaults(&text, "surround_phase_shift = false"),
     )
     .unwrap();
     ok(&env.deew(&["-i", "fv.wav", "-f", "dd"]));
@@ -1016,7 +1047,10 @@ fn lpf_and_s3a_reach_dd_and_ddp_encodes() {
     let text = fs::read_to_string(env.config()).unwrap();
     fs::write(
         env.config(),
-        format!("low_pass_filter = false\nsurround_3db_attenuation = true\n{text}"),
+        with_defaults(
+            &text,
+            "low_pass_filter = false\nsurround_3db_attenuation = true",
+        ),
     )
     .unwrap();
     ok(&env.deew(&["-i", "fv.wav", "-f", "dd"]));
@@ -1733,7 +1767,8 @@ fn ddp_atmos_with_dee_shim() {
 
     // truehdd decodes into the temp directory
     let truehdd = env.truehdd_run().unwrap();
-    assert_eq!(truehdd[0], "decode");
+    assert_eq!(truehdd[..3], ["--log-format", "json", "decode"]);
+    assert!(has(&truehdd, "--progress"));
     assert_eq!(opt(&truehdd, "--presentation"), "3");
     assert!(has(&truehdd, "--json"));
     assert_eq!(
@@ -1868,7 +1903,10 @@ fn warp_mode_and_bed_conform_reach_truehdd() {
     let config = fs::read_to_string(env.config()).unwrap();
     fs::write(
         env.config(),
-        format!("truehdd_warp_mode = 'warping'\ntruehdd_bed_conform = true\n{config}"),
+        with_defaults(
+            &config,
+            "truehdd_warp_mode = 'warping'\ntruehdd_bed_conform = true",
+        ),
     )
     .unwrap();
     let out = env.deew(&["-i", "atmos.thd", "-f", "thd-atmos", "-k"]);
@@ -2023,13 +2061,13 @@ fn output_to_input_and_config_output_path() {
     assert!(!env.out().join("in.ec3").exists());
     fs::remove_file(sub.join("in.ec3")).unwrap();
 
-    // output.path of the config, created if missing
+    // output_path of the config, created if missing
     let cfg = env.config();
     let base = fs::read_to_string(&cfg).unwrap();
     let cfg_out = env.path("cfgout/deep");
     fs::write(
         &cfg,
-        format!("{base}[output]\npath = '{}'\n", cfg_out.display()),
+        with_defaults(&base, &format!("output_path = '{}'", cfg_out.display())),
     )
     .unwrap();
     ok(&env.deew_with(&["-np", "-i", input.to_str().unwrap()], &[]));
@@ -2042,7 +2080,7 @@ fn output_to_input_and_config_output_path() {
     fs::remove_file(sub.join("in.ec3")).unwrap();
 
     // output.to_input = true
-    fs::write(&cfg, format!("{base}[output]\nto_input = true\n")).unwrap();
+    fs::write(&cfg, with_defaults(&base, "output_to_input = true")).unwrap();
     ok(&env.deew_with(&["-np", "-i", input.to_str().unwrap()], &[]));
     assert!(sub.join("in.ec3").exists());
 }
@@ -2159,6 +2197,83 @@ fn truehdd_failure_is_a_job_error() {
     );
     assert_error(&out, "truehdd failed (exit code 4): bad stream");
     assert!(env.last_run("dee_ddpjoc_encoder").is_none());
+}
+
+#[test]
+fn truehdd_progress_reaches_the_events() {
+    let env = env_or_skip!();
+    env.truehd("atmos.thd");
+    env.mka("x.mka", false);
+    // a raw file, and a track piped through ffmpeg (no totalFrames)
+    for input in ["atmos.thd", "x.mka"] {
+        let file = env.path("events.jsonl");
+        let out = env.deew_env(
+            &["-i", input, "-f", "ddp-atmos"],
+            &[
+                ("FAKE_PROGRESS", "1"),
+                ("DEEW_EVENTS_FILE", file.to_str().unwrap()),
+            ],
+        );
+        ok(&out);
+        let all = events(&file);
+        let decode: Vec<f64> = all
+            .iter()
+            .filter(|e| e["type"] == "progress" && e["stage"] == "decode")
+            .filter_map(|e| e["percent"].as_f64())
+            .collect();
+        // half of the 2 s the input has, then done
+        assert!(decode.iter().any(|p| (p - 50.0).abs() < 5.0), "{decode:?}");
+        assert!(decode.contains(&100.0), "{decode:?}");
+        // the progress records are not shown
+        assert!(!stdout(&out).contains("\"event\""));
+    }
+}
+
+#[test]
+fn truehdd_split_stream_is_an_error() {
+    let env = env_or_skip!();
+    env.truehd("atmos.thd");
+    let out = env.deew_env(
+        &["-i", "atmos.thd", "-f", "ddp-atmos"],
+        &[("FAKE_SPLIT", "1")],
+    );
+    assert_error(
+        &out,
+        "the TrueHD stream changes its format: 0:00-0:01 5.1 (6 channels), 0:01-0:02 Atmos (10 bed channels + 15 objects). deew stops instead of encoding only a part; check or re-rip the source.",
+    );
+    assert!(env.last_run("dee_ddpjoc_encoder").is_none());
+    // every part is removed
+    assert!(temp_is_empty(&env));
+}
+
+#[test]
+fn truehdd_warnings_are_grouped() {
+    let env = env_or_skip!();
+    env.truehd("atmos.thd");
+    let out = env.deew_env(
+        &["-i", "atmos.thd", "-f", "ddp-atmos", "-kl"],
+        &[("FAKE_WARN_RULE", "1")],
+    );
+    ok(&out);
+    assert!(!stdout(&out).contains("WARNING"), "{}", stdout(&out));
+    let html = read_log(&env, "atmos.deew-log.html");
+    assert!(
+        html.contains(
+            "restart_header.invalid_hires_output_timing ×120: hires output timing is invalid"
+        ),
+        "{html}"
+    );
+    let out = env.deew_env(
+        &["-i", "atmos.thd", "-f", "ddp-atmos"],
+        &[("FAKE_WARN_BED", "1"), ("FAKE_WARN_RULE", "1")],
+    );
+    ok(&out);
+    let text = stdout(&out);
+    assert_eq!(text.matches("WARNING").count(), 1, "{text}");
+    assert!(
+        text.contains("truehdd: Atmos metadata arrived late in a part of the stream, that part keeps its unconformed bed."),
+        "{text}"
+    );
 }
 
 #[test]
@@ -2453,20 +2568,20 @@ fn old_tools_are_refused_when_the_job_uses_them() {
     let truehdd = |version: &str| {
         write_script(
             &env.path("bin/truehdd"),
-            &FAKE_TRUEHDD.replace("truehdd 0.6.3", &format!("truehdd {version}")),
+            &FAKE_TRUEHDD.replace("truehdd 0.7.1", &format!("truehdd {version}")),
         );
     };
     shim("v0.5.0+g790d050");
     env.truehd("atmos.thd");
-    truehdd("0.6.2");
+    truehdd("0.7.0");
     assert_error(
         &env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos"]),
-        "truehdd 0.6.2 is too old, deew needs 0.6.3 or newer: update it with -gt",
+        "truehdd 0.7.0 is too old, deew needs 0.7.1 or newer: update it with -gt",
     );
     write_script(&env.path("bin/truehdd"), "#!/bin/sh\nexit 0\n");
     assert_error(
         &env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos"]),
-        "can't read the version of truehdd, deew needs 0.6.3 or newer: update it with -gt",
+        "can't read the version of truehdd, deew needs 0.7.1 or newer: update it with -gt",
     );
 }
 
@@ -2715,7 +2830,7 @@ fn short_print_has_placeholders() {
     let out = env.deew(&["-i", "atmos.thd", "-f", "ac4-atmos"]);
     let text = stdout(&out);
     assert!(
-        text.contains("truehdd decode --presentation 3 --json --progress --output-path [output] [input] && dee_ac4ajoc_encoder"),
+        text.contains("truehdd --log-format json decode --presentation 3 --json --progress --output-path [output] [input] && dee_ac4ajoc_encoder"),
         "{text}"
     );
 }
@@ -3038,14 +3153,10 @@ fn missing_binary() {
 #[test]
 fn incomplete_config_is_rejected() {
     let env = env_or_skip!();
-    fs::write(
-        env.config(),
-        "temp_path = ''\nlogo = 0\nmax_instances = 2\n",
-    )
-    .unwrap();
+    fs::write(env.config(), "config_version = 2\nlogo = 0\n").unwrap();
     assert_error(
         &env.deew(&["-i", "a.wav"]),
-        "the following keys are missing from your config file: default_bitrates, summary_sections.\nUpdate your config file.",
+        "the following keys are missing from your config file: summary_sections, defaults.\nUpdate your config file.",
     );
 }
 
@@ -3256,7 +3367,7 @@ fn container_truehd_is_piped_from_ffmpeg_into_truehdd() {
     let text = stdout(&out);
     assert!(
         text.contains(
-            "ffmpeg -v error -nostdin -i atmos.mka -map 0:a:0 -c copy -f truehd - | truehdd decode "
+            "ffmpeg -v error -nostdin -i atmos.mka -map 0:a:0 -c copy -f truehd - | truehdd --log-format json decode "
         ) && text.contains("--output-path "),
         "{text}"
     );
@@ -3271,7 +3382,7 @@ fn container_truehd_is_piped_from_ffmpeg_into_truehdd() {
     assert!(env.out().join("atmos.ec3").exists());
     assert!(temp_is_empty(&env));
     let out = env.deew(&["-i", "atmos.mka", "-f", "ddp-atmos"]);
-    assert!(stdout(&out).contains("-i [input] -map 0:a:0 -c copy -f truehd - | truehdd decode --presentation 3 --json --output-path [output] -"));
+    assert!(stdout(&out).contains("-i [input] -map 0:a:0 -c copy -f truehd - | truehdd --log-format json decode --presentation 3 --json --progress --output-path [output] -"));
 }
 
 #[test]
@@ -3286,14 +3397,16 @@ fn raw_truehd_goes_to_truehdd_directly() {
         "{text}"
     );
     assert!(
-        text.contains("truehdd decode --presentation 3 --json --progress --output-path "),
+        text.contains(
+            "truehdd --log-format json decode --presentation 3 --json --progress --output-path "
+        ),
         "{text}"
     );
     assert_eq!(env.truehdd_run().unwrap().last().unwrap(), "atmos.thd");
     assert!(!env.path("bin").join("truehdd.stdin").exists());
     assert!(env.out().join("atmos.ec3").exists());
     let out = env.deew(&["-i", "atmos.thd", "-f", "ac4-atmos"]);
-    assert!(stdout(&out).contains("truehdd decode --presentation 3 --json --progress --output-path [output] [input] && dee_ac4ajoc_encoder"));
+    assert!(stdout(&out).contains("truehdd --log-format json decode --presentation 3 --json --progress --output-path [output] [input] && dee_ac4ajoc_encoder"));
 }
 
 #[test]
@@ -3657,7 +3770,7 @@ fn keep_log_writes_a_report() {
     assert!(html.contains("[==========&gt;] 100 %"));
     assert!(!html.contains("] 12 %"));
     // versions, settings
-    assert!(html.contains("6.7.0") && html.contains("0.6.3"));
+    assert!(html.contains("6.7.0") && html.contains("0.7.1"));
     assert!(html.contains("<td>DRC</td><td class=\"mono\">music_light</td>"));
     assert!(html.contains("-27 dB"));
     // output
@@ -3763,7 +3876,7 @@ fn atmos_report_has_the_decode_stage() {
     let html = read_log(&env, "atmos.deew-log.html");
     assert!(html.contains("<span class=\"stage-name\">decode</span>"));
     assert!(html.contains("ffmpeg -v error -nostdin -i atmos.mka"));
-    assert!(html.contains(" - | ") && html.contains("/truehdd decode "));
+    assert!(html.contains(" - | ") && html.contains("/truehdd --log-format json decode "));
     assert!(html.contains("truehdd stdout"));
     assert!(html.contains("dee_shim ddpjoc_encoder"));
 }
@@ -3779,7 +3892,10 @@ fn thd_atmos_runs_dthd_through_dee_shim() {
     assert_eq!(summary_row(&text, "Bitrate"), "N/A");
     assert_eq!(last_summary_row(&text, "Channels"), "Atmos");
     // decode like the other Atmos formats, then dthd through the shim
-    assert!(text.contains(" - | truehdd decode "), "{text}");
+    assert!(
+        text.contains(" - | truehdd --log-format json decode "),
+        "{text}"
+    );
     let shim = env.dshim_run().unwrap();
     assert_eq!(shim[0], "dthd_encoder");
     assert_eq!(
@@ -4479,7 +4595,11 @@ fn truehd_and_atmos_keep_the_wav_and_ac4_dialnorm_pipes() {
     assert!(!env.temp().join("in.wav").exists());
     // pipe = false: both read the wav
     let config = fs::read_to_string(env.config()).unwrap();
-    fs::write(env.config(), config.replace("pipe = true", "pipe = false")).unwrap();
+    fs::write(
+        env.config(),
+        config.replace("pipe = 'always'", "pipe = 'never'"),
+    )
+    .unwrap();
     ok(&env.deew(&["-i", "in.wav", "-f", "ac4", "-dn", "-20", "-k"]));
     for tool in ["dee_measure_loudness", "dee_ac4_encoder"] {
         let args = env.run(tool);
@@ -5022,27 +5142,19 @@ fn ac4_ims_mode_default_from_the_config() {
     let env = env_or_skip!();
     env.media("in.wav", "5.1", 48000, "pcm_s24le");
     let text = fs::read_to_string(env.config()).unwrap();
-    // no [default_modes] section or no key: general
+    // no ac4_ims_mode key: general
     ok(&env.deew(&["-i", "in.wav", "-f", "ac4-ims"]));
     assert_eq!(
         opt(&env.run("dee_ac4ims_encoder"), "-e"),
         "drc_profile=none"
     );
-    fs::write(
-        env.config(),
-        format!("{text}[default_modes]\nddp = 'bluray'\n"),
-    )
-    .unwrap();
+    fs::write(env.config(), with_defaults(&text, "ddp_mode = 'bluray'")).unwrap();
     ok(&env.deew(&["-i", "in.wav", "-f", "ac4-ims"]));
     assert_eq!(
         opt(&env.run("dee_ac4ims_encoder"), "-e"),
         "drc_profile=none"
     );
-    fs::write(
-        env.config(),
-        format!("{text}[default_modes]\nac4_ims = 'music'\n"),
-    )
-    .unwrap();
+    fs::write(env.config(), with_defaults(&text, "ac4_ims_mode = 'music'")).unwrap();
     let out = env.deew(&["-i", "in.wav", "-f", "ac4-ims"]);
     ok(&out);
     assert_eq!(summary_row(&stdout(&out), "Mode"), "music");
@@ -5715,7 +5827,7 @@ fn config_template() {
     fs::remove_file(env.out().join("in.ec3")).unwrap();
     fs::write(
         &cfg,
-        format!("{base}[output]\ntemplate = '{{stem}} [{{codec}}]'\n"),
+        with_defaults(&base, "output_template = '{stem} [{codec}]'"),
     )
     .unwrap();
     ok(&env.deew(&["-i", "in.wav"]));
@@ -5728,7 +5840,7 @@ fn config_template() {
     // -mo names nothing
     ok(&env.deew(&["-i", "in.wav", "-mo"]));
     // an invalid one is a config error
-    fs::write(&cfg, format!("{base}[output]\ntemplate = '{{nope}}'\n")).unwrap();
+    fs::write(&cfg, with_defaults(&base, "output_template = '{nope}'")).unwrap();
     let out = env.deew(&["-i", "in.wav"]);
     assert_eq!(out.status.code(), Some(1));
     let text = stdout(&out);
@@ -5835,4 +5947,64 @@ fn plain_flac_is_unchanged() {
     let out = env.deew_env(&["-i", "y.mka", "-f", "ddp"], &[("FAKE_SPATIAL", "auro")]);
     ok(&out);
     assert!(env.harletty_run("info").is_none());
+}
+
+#[test]
+fn temp_path_option_overrides_the_config() {
+    let env = env_or_skip!();
+    env.media("in.wav", "5.1", 48000, "pcm_s24le");
+    // a relative -tp is relative to the current directory, created if missing
+    let out = env.deew(&["-i", "in.wav", "-tp", "mytemp/sub", "-k"]);
+    ok(&out);
+    assert!(env.work().join("mytemp/sub").is_dir());
+    assert!(!env.temp().exists(), "the config's temp_path was used");
+    assert!(env.out().join("in.ec3").exists());
+    assert!(stdout(&out).contains("mytemp"), "{}", stdout(&out));
+    // an absolute one, and the config's again without the option
+    let abs = env.path("abs/temp");
+    ok(&env.deew(&["-i", "in.wav", "--temp-path", abs.to_str().unwrap()]));
+    assert!(abs.is_dir());
+    ok(&env.deew(&["-i", "in.wav"]));
+    assert!(env.temp().exists());
+    // a folder that can't be created is an error
+    fs::write(env.path("file"), "x").unwrap();
+    let bad = env.path("file/sub");
+    let out = env.deew(&["-i", "in.wav", "-tp", bad.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stdout(&out).contains("failed to create"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn an_old_config_is_migrated_before_an_encode() {
+    let env = env_or_skip!();
+    env.media("in.wav", "5.1", 48000, "pcm_s24le");
+    let v1 = format!(
+        "temp_path = '{}'\nlogo = 0\nmax_instances = 2\npipe = false\n\
+         [default_bitrates]\ndd_1_0 = 128\ndd_2_0 = 256\ndd_5_1 = 640\n\
+         ddp_1_0 = 128\nddp_2_0 = 256\nddp_5_1 = 768\nac4_2_0 = 256\nac4_5_1 = 448\n\
+         ac4_atmos = 448\naac_2_0 = 256\n\
+         [summary_sections]\ndeew_info = false\nbinaries = true\ninput_info = true\n\
+         output_info = true\nother = true\n",
+        env.temp().display()
+    );
+    fs::write(env.config(), &v1).unwrap();
+    let out = env.deew(&["-i", "in.wav"]);
+    ok(&out);
+    assert!(stdout(&out).contains(
+        "config.toml was updated to the new layout, the old one was saved as config_v1.toml"
+    ));
+    assert_eq!(
+        fs::read_to_string(env.path("bin/config_v1.toml")).unwrap(),
+        v1
+    );
+    let new = fs::read_to_string(env.config()).unwrap();
+    assert!(new.contains("config_version = 2"), "{new}");
+    assert!(new.contains("ddp_5_1 = 768"), "{new}");
+    // the migrated values were used: the bitrate, and the encode worked
+    assert_eq!(opt(&env.run("dee_ddp_encoder"), "--data-rate"), "768");
+    assert!(env.out().join("in.ec3").exists());
 }

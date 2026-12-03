@@ -9,14 +9,9 @@ use std::path::{Path, PathBuf};
 
 pub const CONFIG_TEMPLATE: &str = include_str!("config_template.toml");
 
+
 /// Top-level keys that have to be present in the config.
-pub const CONFIG_KEYS: [&str; 5] = [
-    "temp_path",
-    "logo",
-    "max_instances",
-    "default_bitrates",
-    "summary_sections",
-];
+pub const CONFIG_KEYS: [&str; 4] = ["config_version", "logo", "summary_sections", "defaults"];
 
 /// `max_instances` is either a number or a string like `'50%'`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -259,13 +254,10 @@ where
     }
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy)]
 pub struct DefaultModes {
-    #[serde(default = "default_ddp_mode")]
     pub ddp: DdpMode,
-    #[serde(default = "default_atmos_mode")]
     pub ddp_atmos: DdpAtmosMode,
-    #[serde(default = "default_ims_mode")]
     pub ac4_ims: Ac4ImsMode,
 }
 
@@ -295,18 +287,15 @@ impl Default for DefaultModes {
     }
 }
 
-/// `[output]`: where the outputs go.
-#[derive(Debug, Clone, Deserialize)]
+/// `output_path`, `output_to_input` and `output_template` of `[defaults]`: where the outputs go.
+#[derive(Debug, Clone)]
 pub struct OutputConfig {
     /// Empty: the current directory. `-o` overrides it.
-    #[serde(default)]
     pub path: String,
     /// Write each output next to its input (`-oi`).
-    #[serde(default)]
     pub to_input: bool,
     /// The name template of the outputs, see `output_name`; a missing or
     /// empty one is `{stem}`. `-ot` and `-on` override it.
-    #[serde(default = "default_template", deserialize_with = "de_template")]
     pub template: String,
 }
 
@@ -338,47 +327,248 @@ where
         .map_err(|e| serde::de::Error::custom(format!("invalid output template: {e}")))
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct SummarySections {
-    pub deew_info: bool,
-    pub binaries: bool,
-    pub input_info: bool,
-    pub output_info: bool,
-    pub other: bool,
+/// The names of the encoding summary sections (the program's own order).
+pub const SUMMARY_SECTION_NAMES: [&str; 5] = [
+    "deew_info",
+    "binaries",
+    "input_info",
+    "output_info",
+    "other",
+];
+
+/// One section of the encoding summary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SummarySection {
+    DeewInfo,
+    Binaries,
+    InputInfo,
+    OutputInfo,
+    Other,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+impl SummarySection {
+    pub fn name(self) -> &'static str {
+        match self {
+            SummarySection::DeewInfo => "deew_info",
+            SummarySection::Binaries => "binaries",
+            SummarySection::InputInfo => "input_info",
+            SummarySection::OutputInfo => "output_info",
+            SummarySection::Other => "other",
+        }
+    }
+
+    fn parse(name: &str) -> Option<SummarySection> {
+        [
+            SummarySection::DeewInfo,
+            SummarySection::Binaries,
+            SummarySection::InputInfo,
+            SummarySection::OutputInfo,
+            SummarySection::Other,
+        ]
+        .into_iter()
+        .find(|s| s.name() == name)
+    }
+}
+
+/// The summary sections to show, in the order of the `summary_sections` list.
+#[derive(Debug, Clone, Default)]
+pub struct SummarySections {
+    pub order: Vec<SummarySection>,
+}
+
+impl SummarySections {
+    /// The `summary_sections` list: the sections to show, in this order.
+    fn from_names(names: &[String]) -> Result<SummarySections, String> {
+        let mut order = Vec::new();
+        for name in names {
+            let Some(section) = SummarySection::parse(name) else {
+                return Err(format!(
+                    "unknown summary section `{name}` in summary_sections, expected {}",
+                    SUMMARY_SECTION_NAMES.join(", ")
+                ));
+            };
+            if order.contains(&section) {
+                return Err(format!(
+                    "summary section `{name}` is listed twice in summary_sections"
+                ));
+            }
+            order.push(section);
+        }
+        Ok(SummarySections { order })
+    }
+
+    pub fn has(&self, section: SummarySection) -> bool {
+        self.order.contains(&section)
+    }
+
+    /// All sections in the program's own order.
+    #[cfg(test)]
+    pub fn all() -> SummarySections {
+        SummarySections {
+            order: SUMMARY_SECTION_NAMES
+                .iter()
+                .filter_map(|n| SummarySection::parse(n))
+                .collect(),
+        }
+    }
+}
+
+/// The config layout this program reads and writes.
+pub const CONFIG_VERSION: i64 = 2;
+
+/// The loaded config, flattened from the v2 layout (`[defaults]` etc.).
+#[derive(Debug, Clone)]
 pub struct Config {
     pub temp_path: String,
-    /// Only checked to be a number; the logo is printed from the raw table
-    /// before the other keys are validated.
-    #[serde(rename = "logo")]
-    pub _logo: i64,
     pub max_instances: MaxInstances,
     /// DD/DDP: DEE's 90 degree phase shift of the surround channels.
-    #[serde(default = "default_true")]
     pub surround_phase_shift: bool,
     /// DD/DDP: DEE's 120 Hz low-pass filter on the LFE channel.
-    #[serde(default = "default_true")]
     pub low_pass_filter: bool,
     /// DD/DDP: 3 dB attenuation of the surround channels.
-    #[serde(default)]
     pub surround_3db_attenuation: bool,
     /// TrueHD Atmos sources: truehdd's warp mode, `None` (empty) leaves it to truehdd.
-    #[serde(default, deserialize_with = "de_warp_mode")]
     pub truehdd_warp_mode: Option<WarpMode>,
     /// TrueHD Atmos sources: truehdd's bed conformance.
-    #[serde(default)]
     pub truehdd_bed_conform: bool,
     /// Feed ffmpeg's audio straight into DEE instead of a temp wav.
-    #[serde(default)]
     pub pipe: PipeMode,
     pub default_bitrates: DefaultBitrates,
     pub summary_sections: SummarySections,
-    #[serde(default)]
     pub output: OutputConfig,
-    #[serde(default)]
     pub default_modes: DefaultModes,
+}
+
+fn default_max_instances() -> MaxInstances {
+    MaxInstances::Text("50%".to_string())
+}
+
+/// The top level of the file; `[gui_web]` is for the GUI/web and ignored here.
+#[derive(Deserialize)]
+struct RawConfig {
+    /// Only checked to be a number; the logo is printed from the raw table
+    /// before the other keys are validated.
+    #[allow(dead_code)]
+    logo: i64,
+    summary_sections: Vec<String>,
+    defaults: RawDefaults,
+}
+
+#[derive(Deserialize)]
+struct RawDefaults {
+    #[serde(default)]
+    temp_path: String,
+    #[serde(default = "default_max_instances")]
+    max_instances: MaxInstances,
+    #[serde(default)]
+    pipe: PipeMode,
+    #[serde(default)]
+    output_path: String,
+    #[serde(default)]
+    output_to_input: bool,
+    #[serde(default = "default_template", deserialize_with = "de_template")]
+    output_template: String,
+    #[serde(default = "default_ddp_mode")]
+    ddp_mode: DdpMode,
+    #[serde(default = "default_atmos_mode")]
+    ddp_atmos_mode: DdpAtmosMode,
+    #[serde(default = "default_ims_mode")]
+    ac4_ims_mode: Ac4ImsMode,
+    #[serde(default = "default_true")]
+    surround_phase_shift: bool,
+    #[serde(default)]
+    surround_3db_attenuation: bool,
+    #[serde(default = "default_true")]
+    low_pass_filter: bool,
+    #[serde(default, deserialize_with = "de_warp_mode")]
+    truehdd_warp_mode: Option<WarpMode>,
+    #[serde(default)]
+    truehdd_bed_conform: bool,
+    bitrates: DefaultBitrates,
+}
+
+/// The keys of `[defaults.bitrates]`.
+pub const BITRATE_KEYS: [&str; 16] = [
+    "dd_1_0",
+    "dd_2_0",
+    "dd_5_1",
+    "ddp_1_0",
+    "ddp_2_0",
+    "ddp_5_1",
+    "ddp_7_1_standard",
+    "ddp_7_1_bluray",
+    "ddp_atmos_streaming",
+    "ddp_atmos_standard",
+    "ddp_atmos_bluray",
+    "ac4_2_0",
+    "ac4_5_1",
+    "ac4_atmos",
+    "ac4_ims",
+    "aac_2_0",
+];
+
+/// `config_version`, when present, has to be 2.
+fn check_version(table: &toml::Table) -> Result<(), String> {
+    match table.get("config_version") {
+        None => Ok(()),
+        Some(toml::Value::Integer(CONFIG_VERSION)) => Ok(()),
+        Some(toml::Value::Integer(n)) => Err(format!("unsupported config_version {n}")),
+        Some(other) => Err(format!("unsupported config_version {other}")),
+    }
+}
+
+impl Config {
+    /// Read a v2 config table.
+    pub fn from_table(table: toml::Table) -> Result<Config, String> {
+        check_version(&table)?;
+        if let Some(toml::Value::Table(bitrates)) = table
+            .get("defaults")
+            .and_then(|d| d.as_table())
+            .and_then(|d| d.get("bitrates"))
+        {
+            for key in bitrates.keys() {
+                if !BITRATE_KEYS.contains(&key.as_str()) {
+                    return Err(format!(
+                        "`{key}` is in [defaults.bitrates], but it is not a bitrate \
+                         (a key put at the end of the file belongs to the last [section]: \
+                         move it to [defaults])"
+                    ));
+                }
+            }
+        }
+        let raw: RawConfig = table
+            .try_into()
+            .map_err(|e: toml::de::Error| e.message().to_string())?;
+        let d = raw.defaults;
+        Ok(Config {
+            temp_path: d.temp_path,
+            max_instances: d.max_instances,
+            surround_phase_shift: d.surround_phase_shift,
+            low_pass_filter: d.low_pass_filter,
+            surround_3db_attenuation: d.surround_3db_attenuation,
+            truehdd_warp_mode: d.truehdd_warp_mode,
+            truehdd_bed_conform: d.truehdd_bed_conform,
+            pipe: d.pipe,
+            default_bitrates: d.bitrates,
+            summary_sections: SummarySections::from_names(&raw.summary_sections)?,
+            output: OutputConfig {
+                path: d.output_path,
+                to_input: d.output_to_input,
+                template: d.output_template,
+            },
+            default_modes: DefaultModes {
+                ddp: d.ddp_mode,
+                ddp_atmos: d.ddp_atmos_mode,
+                ac4_ims: d.ac4_ims_mode,
+            },
+        })
+    }
+
+    /// Read a v2 config from its text.
+    pub fn parse(text: &str) -> Result<Config, String> {
+        let table = text.parse::<toml::Table>().map_err(|e| e.to_string())?;
+        Config::from_table(table)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -470,30 +660,47 @@ fn read_table(path: &Path) -> Result<toml::Table, String> {
 
 /// The default bitrates and modes for `-lb`: the config's values, the program
 /// defaults (the template's) for what is missing or when there is no usable config.
+/// An old (v1) config is read through the migration, the file is not changed.
 pub fn default_values(paths: &Paths) -> (DefaultBitrates, DefaultModes) {
-    default_values_of(read_table(&paths.config).ok())
+    let table = std::fs::read_to_string(&paths.config)
+        .ok()
+        .and_then(|text| {
+            let table = text.parse::<toml::Table>().ok()?;
+            if table.contains_key("config_version") {
+                return Some(table);
+            }
+            crate::config_migrate::migrate_v1_to_v2(&text)
+                .ok()?
+                .parse::<toml::Table>()
+                .ok()
+        });
+    default_values_of(table)
 }
 
 pub fn default_values_of(user: Option<toml::Table>) -> (DefaultBitrates, DefaultModes) {
     let template: toml::Table = CONFIG_TEMPLATE.parse().expect("template parses");
-    let fallback: Config = template
-        .clone()
-        .try_into()
-        .expect("template is a valid config");
+    let fallback = Config::from_table(template.clone()).expect("template is a valid config");
     let Some(user) = user else {
         return (fallback.default_bitrates, fallback.default_modes);
     };
     let mut merged = template;
-    for section in ["default_bitrates", "default_modes"] {
-        if let (Some(toml::Value::Table(base)), Some(toml::Value::Table(over))) =
-            (merged.get_mut(section), user.get(section))
-        {
-            for (k, v) in over {
-                base.insert(k.clone(), v.clone());
+    if let (Some(toml::Value::Table(base)), Some(toml::Value::Table(over))) =
+        (merged.get_mut("defaults"), user.get("defaults"))
+    {
+        for (k, v) in over {
+            match (base.get_mut(k), v) {
+                (Some(toml::Value::Table(b)), toml::Value::Table(o)) => {
+                    for (k, v) in o {
+                        b.insert(k.clone(), v.clone());
+                    }
+                }
+                _ => {
+                    base.insert(k.clone(), v.clone());
+                }
             }
         }
     }
-    match merged.try_into::<Config>() {
+    match Config::from_table(merged) {
         Ok(c) => (c.default_bitrates, c.default_modes),
         Err(_) => (fallback.default_bitrates, fallback.default_modes),
     }
@@ -516,8 +723,41 @@ pub fn missing_keys(table: &toml::Table) -> Vec<&'static str> {
         .collect()
 }
 
+/// `--migrate-config`: bring an old config to the current layout.
+pub fn migrate_command(paths: &Paths) -> ! {
+    if !paths.config.exists() {
+        rprintln!("There is no config.toml, nothing to migrate.");
+        std::process::exit(0);
+    }
+    match crate::config_migrate::migrate_file(&paths.config) {
+        Ok(Some(backup)) => {
+            rprintln!("{}", migrated_notice(&backup));
+            std::process::exit(0);
+        }
+        Ok(None) => {
+            rprintln!("config.toml is already up to date.");
+            std::process::exit(0);
+        }
+        Err(e) => error_line(&escape(&e)),
+    }
+}
+
+fn migrated_notice(backup: &Path) -> String {
+    format!(
+        "[bold yellow]config.toml[/bold yellow] [not bold white]was updated to the new layout, the old one was saved as {}[/not bold white]",
+        escape(
+            &backup
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        )
+    )
+}
+
+
 /// Load the config (printing the logo), exiting with an error message if it
-/// is unusable. Generates a config first if none exists.
+/// is unusable. Generates a config first if none exists, and migrates an old
+/// (v1) one.
 pub fn load(paths: &Paths) -> Config {
     if !paths.config.exists() {
         rprintln!(
@@ -526,16 +766,32 @@ pub fn load(paths: &Paths) -> Config {
         generate_config(paths, 1);
     }
 
-    let (path, table) = match load_table(paths) {
+    let (path, mut table) = match load_table(paths) {
         Ok(loaded) => loaded,
         Err(e) => error_line(&escape(&format!("failed to parse config.toml: {e}"))),
     };
+
+    if !table.contains_key("config_version") {
+        match crate::config_migrate::migrate_file(&paths.config) {
+            Ok(Some(backup)) => rprintln!("{}", migrated_notice(&backup)),
+            Ok(None) => {}
+            Err(e) => error_line(&escape(&e)),
+        }
+        table = match load_table(paths) {
+            Ok((_, table)) => table,
+            Err(e) => error_line(&escape(&format!("failed to parse config.toml: {e}"))),
+        };
+    }
 
     if let Some(logo) = table.get("logo").and_then(|v| v.as_integer())
         && 0 < logo
         && logo <= LOGOS.len() as i64
     {
         rprintln!("{}", LOGOS[(logo - 1) as usize]);
+    }
+
+    if let Err(e) = check_version(&table) {
+        error_line(&escape(&format!("invalid config {}: {e}", path.display())));
     }
 
     let missing = missing_keys(&table);
@@ -549,12 +805,12 @@ pub fn load(paths: &Paths) -> Config {
         );
     }
 
-    match table.try_into::<Config>() {
+    match Config::from_table(table) {
         Ok(config) => config,
         Err(e) => error_line(&escape(&format!(
             "invalid config {}: {}",
             path.display(),
-            e.message()
+            e
         ))),
     }
 }
@@ -563,9 +819,17 @@ pub fn load(paths: &Paths) -> Config {
 mod tests {
     use super::*;
 
+    fn parse(text: &str) -> Config {
+        Config::parse(text).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    fn parse_err(text: &str) -> String {
+        Config::parse(text).unwrap_err()
+    }
+
     #[test]
     fn template_deserializes() {
-        let config: Config = toml::from_str(CONFIG_TEMPLATE).unwrap();
+        let config = parse(CONFIG_TEMPLATE);
         assert_eq!(config.temp_path, "");
         assert_eq!(config.max_instances, MaxInstances::Text("50%".into()));
         assert_eq!(config.default_bitrates.ddp_5_1, 1024);
@@ -579,39 +843,87 @@ mod tests {
         assert_eq!(config.output.template, "{stem}");
         assert_eq!(config.default_modes.ddp, DdpMode::Standard);
         assert_eq!(config.default_modes.ddp_atmos, DdpAtmosMode::Streaming);
-        assert!(config.summary_sections.deew_info && config.summary_sections.other);
+        let s = &config.summary_sections;
+        assert_eq!(
+            s.order,
+            [
+                SummarySection::InputInfo,
+                SummarySection::OutputInfo,
+                SummarySection::Other
+            ]
+        );
+        assert!(CONFIG_TEMPLATE.contains("config_version = 2"));
     }
 
     #[test]
-    fn deew_web_section_is_optional() {
-        assert!(!CONFIG_KEYS.contains(&"deew_web"));
-        assert!(CONFIG_TEMPLATE.contains("[deew_web]"));
-        let t = CONFIG_TEMPLATE
-            .split("# Login for deew-web")
-            .next()
-            .unwrap();
-        assert!(!t.contains("deew_web"));
-        toml::from_str::<Config>(t).unwrap();
+    fn gui_web_section_is_ignored() {
+        assert!(CONFIG_TEMPLATE.contains("[gui_web]"));
+        assert!(CONFIG_TEMPLATE.contains("[gui_web.web_users]"));
+        let without = CONFIG_TEMPLATE.split("[gui_web]").next().unwrap();
+        parse(without);
+        let users = format!("{CONFIG_TEMPLATE}\nbob = 'hash'\n");
+        parse(&users);
+    }
+
+    #[test]
+    fn summary_sections_is_a_list() {
+        let with =
+            |list: &str| CONFIG_TEMPLATE.replace("['input_info', 'output_info', 'other']", list);
+        let s = parse(&with("['other', 'deew_info']")).summary_sections;
+        assert_eq!(s.order, [SummarySection::Other, SummarySection::DeewInfo]);
+        let s = parse(&with("[]")).summary_sections;
+        assert!(s.order.is_empty());
+        let s = parse(&with(
+            "['deew_info','binaries','input_info','output_info','other']",
+        ))
+        .summary_sections;
+        assert_eq!(s.order, SummarySections::all().order);
+        let e = parse_err(&with("['input_info', 'nope']"));
+        assert!(e.contains("nope"), "{e}");
+        let e = parse_err(&with("['other', 'input_info', 'other']"));
+        assert!(e.contains("`other`") && e.contains("twice"), "{e}");
+        assert!(Config::parse(&with("'other'")).is_err());
+    }
+
+    #[test]
+    fn config_version_has_to_be_2() {
+        let e = parse_err(&CONFIG_TEMPLATE.replace("config_version = 2", "config_version = 3"));
+        assert_eq!(e, "unsupported config_version 3");
+        let e = parse_err(&CONFIG_TEMPLATE.replace("config_version = 2", "config_version = 1"));
+        assert_eq!(e, "unsupported config_version 1");
+    }
+
+    #[test]
+    fn unknown_bitrate_key_is_named() {
+        let t = format!("{CONFIG_TEMPLATE}\n    [defaults.bitrates]\n");
+        assert!(Config::parse(&t).is_err()); // duplicate table
+        let t = CONFIG_TEMPLATE.replace(
+            "    aac_2_0 = 256\n",
+            "    aac_2_0 = 256\n    ddp_mode = 'bluray'\n",
+        );
+        let e = parse_err(&t);
+        assert!(
+            e.contains("ddp_mode") && e.contains("[defaults.bitrates]"),
+            "{e}"
+        );
     }
 
     #[test]
     fn max_instances_number() {
         let t = CONFIG_TEMPLATE.replace("max_instances = '50%'", "max_instances = 4");
-        let config: Config = toml::from_str(&t).unwrap();
-        assert_eq!(config.max_instances, MaxInstances::Count(4));
+        assert_eq!(parse(&t).max_instances, MaxInstances::Count(4));
     }
 
     #[test]
-    fn missing_sub_key_is_an_error() {
+    fn missing_bitrate_is_an_error() {
         for key in ["ac4_atmos", "ddp_5_1", "aac_2_0", "ac4_5_1"] {
             let t: String = CONFIG_TEMPLATE
                 .lines()
                 .filter(|l| !l.trim_start().starts_with(&format!("{key} =")))
                 .map(|l| format!("{l}\n"))
                 .collect();
-            let table: toml::Table = t.parse().unwrap();
-            let e = table.try_into::<Config>().unwrap_err();
-            assert!(e.message().contains(key), "{}", e.message());
+            let e = parse_err(&t);
+            assert!(e.contains(key), "{e}");
         }
     }
 
@@ -619,73 +931,63 @@ mod tests {
     fn ac4_ims_bitrate_is_optional() {
         assert!(CONFIG_TEMPLATE.contains("\n    ac4_ims = 256\n"));
         let without = CONFIG_TEMPLATE.replace("    ac4_ims = 256\n", "");
-        let config: Config = toml::from_str(&without).unwrap();
-        assert_eq!(config.default_bitrates.ac4_ims, 256);
+        assert_eq!(parse(&without).default_bitrates.ac4_ims, 256);
         let set = CONFIG_TEMPLATE.replace("ac4_ims = 256", "ac4_ims = 96");
-        let config: Config = toml::from_str(&set).unwrap();
-        assert_eq!(config.default_bitrates.ac4_ims, 96);
+        assert_eq!(parse(&set).default_bitrates.ac4_ims, 96);
     }
 
     #[test]
     fn old_tool_keys_are_ignored() {
         let old = format!("dee_path = '/x'\nffmpeg_path = 'C:/ffmpeg.exe'\n{CONFIG_TEMPLATE}");
-        toml::from_str::<Config>(&old).unwrap();
+        parse(&old);
     }
 
     #[test]
-    fn old_and_missing_new_keys_use_the_defaults() {
-        let old = "temp_path = ''\nlogo = 1\nmax_instances = 4\n\
-            [default_bitrates]\ndd_1_0 = 128\ndd_2_0 = 256\ndd_5_1 = 640\nddp_1_0 = 128\n\
-            ddp_2_0 = 256\nddp_5_1 = 1024\nddp_7_1 = 1536\nddp_atmos = 768\nac4_2_0 = 256\n\
-            ac4_5_1 = 448\nac4_atmos = 448\naac_2_0 = 256\n\
-            [summary_sections]\ndeew_info = true\nbinaries = true\ninput_info = true\n\
-            output_info = true\nother = true\n[gui]\noutput = '/x'\n";
-        let config: Config = toml::from_str(old).unwrap();
+    fn missing_defaults_use_the_program_defaults() {
+        let min = "config_version = 2\nlogo = 1\nsummary_sections = []\n\
+            [defaults.bitrates]\ndd_1_0 = 128\ndd_2_0 = 256\ndd_5_1 = 640\nddp_1_0 = 128\n\
+            ddp_2_0 = 256\nddp_5_1 = 1024\nac4_2_0 = 256\n\
+            ac4_5_1 = 448\nac4_atmos = 448\naac_2_0 = 256\n";
+        let config = parse(min);
         assert_eq!(config.default_bitrates.ddp_atmos_streaming, 1024);
         assert_eq!(config.default_bitrates.ddp_7_1_standard, 1536);
         assert_eq!(config.default_bitrates.ac4_ims, 256);
         assert_eq!(config.default_modes.ddp_atmos, DdpAtmosMode::Streaming);
         assert!(config.output.path.is_empty());
+        assert!(config.surround_phase_shift && config.low_pass_filter);
+        assert_eq!(config.pipe, PipeMode::Auto);
+        assert_eq!(config.output.template, "{stem}");
     }
 
     #[test]
     fn surround_phase_shift_defaults_to_true() {
-        let config: Config = toml::from_str(CONFIG_TEMPLATE).unwrap();
-        assert!(config.surround_phase_shift);
-        assert!(CONFIG_TEMPLATE.contains("\nsurround_phase_shift = true\n"));
+        assert!(parse(CONFIG_TEMPLATE).surround_phase_shift);
+        assert!(CONFIG_TEMPLATE.contains("\n    surround_phase_shift = true"));
         // not required: configs without the key still load
         assert!(!CONFIG_KEYS.contains(&"surround_phase_shift"));
         let without = CONFIG_TEMPLATE.replace("surround_phase_shift = true", "");
-        assert!(
-            toml::from_str::<Config>(&without)
-                .unwrap()
-                .surround_phase_shift
-        );
+        assert!(parse(&without).surround_phase_shift);
         let off = CONFIG_TEMPLATE.replace(
             "surround_phase_shift = true",
             "surround_phase_shift = false",
         );
-        assert!(!toml::from_str::<Config>(&off).unwrap().surround_phase_shift);
+        assert!(!parse(&off).surround_phase_shift);
         let bad =
             CONFIG_TEMPLATE.replace("surround_phase_shift = true", "surround_phase_shift = 3");
-        assert!(toml::from_str::<Config>(&bad).is_err());
+        assert!(Config::parse(&bad).is_err());
     }
 
     #[test]
     fn low_pass_filter_and_3db_defaults() {
-        let config: Config = toml::from_str(CONFIG_TEMPLATE).unwrap();
+        let config = parse(CONFIG_TEMPLATE);
         assert!(config.low_pass_filter);
         assert!(!config.surround_3db_attenuation);
-        assert!(CONFIG_TEMPLATE.contains("\nsurround_phase_shift = true\n\n"));
-        assert!(CONFIG_TEMPLATE.contains("\nlow_pass_filter = true\n"));
-        assert!(CONFIG_TEMPLATE.contains("\nsurround_3db_attenuation = false\n"));
-        // not required: configs without the keys still load
         assert!(!CONFIG_KEYS.contains(&"low_pass_filter"));
         assert!(!CONFIG_KEYS.contains(&"surround_3db_attenuation"));
         let without = CONFIG_TEMPLATE
             .replace("low_pass_filter = true", "")
             .replace("surround_3db_attenuation = false", "");
-        let old: Config = toml::from_str(&without).unwrap();
+        let old = parse(&without);
         assert!(old.low_pass_filter && !old.surround_3db_attenuation);
         let set = CONFIG_TEMPLATE
             .replace("low_pass_filter = true", "low_pass_filter = false")
@@ -693,31 +995,30 @@ mod tests {
                 "surround_3db_attenuation = false",
                 "surround_3db_attenuation = true",
             );
-        let on: Config = toml::from_str(&set).unwrap();
+        let on = parse(&set);
         assert!(!on.low_pass_filter && on.surround_3db_attenuation);
         let bad = CONFIG_TEMPLATE.replace("low_pass_filter = true", "low_pass_filter = 3");
-        assert!(toml::from_str::<Config>(&bad).is_err());
+        assert!(Config::parse(&bad).is_err());
         let bad = CONFIG_TEMPLATE.replace(
             "surround_3db_attenuation = false",
             "surround_3db_attenuation = 'x'",
         );
-        assert!(toml::from_str::<Config>(&bad).is_err());
+        assert!(Config::parse(&bad).is_err());
     }
 
     #[test]
     fn truehdd_options_defaults_and_errors() {
-        let config: Config = toml::from_str(CONFIG_TEMPLATE).unwrap();
+        let config = parse(CONFIG_TEMPLATE);
         assert_eq!(config.truehdd_warp_mode, None);
         assert!(!config.truehdd_bed_conform);
-        assert!(CONFIG_TEMPLATE.contains("\ntruehdd_warp_mode = ''\n"));
-        assert!(CONFIG_TEMPLATE.contains("\ntruehdd_bed_conform = false\n"));
-        // not required: configs without the keys still load
+        assert!(CONFIG_TEMPLATE.contains("\n    truehdd_warp_mode = ''"));
+        assert!(CONFIG_TEMPLATE.contains("\n    truehdd_bed_conform = false"));
         assert!(!CONFIG_KEYS.contains(&"truehdd_warp_mode"));
         assert!(!CONFIG_KEYS.contains(&"truehdd_bed_conform"));
         let without = CONFIG_TEMPLATE
             .replace("truehdd_warp_mode = ''", "")
             .replace("truehdd_bed_conform = false", "");
-        let old: Config = toml::from_str(&without).unwrap();
+        let old = parse(&without);
         assert_eq!(old.truehdd_warp_mode, None);
         assert!(!old.truehdd_bed_conform);
         for (text, want) in [
@@ -732,43 +1033,37 @@ mod tests {
                     &format!("truehdd_warp_mode = '{text}'"),
                 )
                 .replace("truehdd_bed_conform = false", "truehdd_bed_conform = true");
-            let c: Config = toml::from_str(&set).unwrap();
+            let c = parse(&set);
             assert_eq!(c.truehdd_warp_mode, Some(want));
             assert!(c.truehdd_bed_conform);
             assert_eq!(want.name(), text);
         }
         let bad = CONFIG_TEMPLATE.replace("truehdd_warp_mode = ''", "truehdd_warp_mode = 'x'");
-        assert!(toml::from_str::<Config>(&bad).is_err());
+        assert!(Config::parse(&bad).is_err());
         let bad = CONFIG_TEMPLATE.replace("truehdd_warp_mode = ''", "truehdd_warp_mode = 3");
-        assert!(toml::from_str::<Config>(&bad).is_err());
+        assert!(Config::parse(&bad).is_err());
         let bad =
             CONFIG_TEMPLATE.replace("truehdd_bed_conform = false", "truehdd_bed_conform = 'x'");
-        assert!(toml::from_str::<Config>(&bad).is_err());
+        assert!(Config::parse(&bad).is_err());
     }
 
     #[test]
     fn pipe_modes() {
-        let config: Config = toml::from_str(CONFIG_TEMPLATE).unwrap();
-        assert_eq!(config.pipe, PipeMode::Auto);
-        assert!(CONFIG_TEMPLATE.contains("\npipe = 'auto'\n"));
-        // not required: configs without the key still load
+        assert_eq!(parse(CONFIG_TEMPLATE).pipe, PipeMode::Auto);
+        assert!(CONFIG_TEMPLATE.contains("\n    pipe = 'auto'"));
         assert!(!CONFIG_KEYS.contains(&"pipe"));
         let with = |value: &str| {
-            let t = CONFIG_TEMPLATE.replace("\npipe = 'auto'\n", &format!("\npipe = {value}\n"));
-            toml::from_str::<Config>(&t)
+            Config::parse(&CONFIG_TEMPLATE.replace("pipe = 'auto'", &format!("pipe = {value}")))
         };
-        let without = CONFIG_TEMPLATE.replace("\npipe = 'auto'\n", "\n");
-        assert_eq!(
-            toml::from_str::<Config>(&without).unwrap().pipe,
-            PipeMode::Auto
-        );
+        let without = CONFIG_TEMPLATE.replace("pipe = 'auto'", "");
+        assert_eq!(parse(&without).pipe, PipeMode::Auto);
         assert_eq!(with("true").unwrap().pipe, PipeMode::Auto);
         assert_eq!(with("false").unwrap().pipe, PipeMode::Never);
         assert_eq!(with("'auto'").unwrap().pipe, PipeMode::Auto);
         assert_eq!(with("'always'").unwrap().pipe, PipeMode::Always);
         assert_eq!(with("'never'").unwrap().pipe, PipeMode::Never);
         let e = with("'sometimes'").unwrap_err();
-        assert!(e.message().contains("sometimes"), "{}", e.message());
+        assert!(e.contains("sometimes"), "{e}");
         assert!(with("3").is_err());
         assert!(with("'AUTO'").is_err());
     }
@@ -790,39 +1085,57 @@ mod tests {
 
     #[test]
     fn invalid_mode_is_an_error() {
-        let t = CONFIG_TEMPLATE.replace("ddp = 'standard'", "ddp = 'nope'");
-        let e = toml::from_str::<Config>(&t).unwrap_err();
-        assert!(e.message().contains("nope"), "{}", e.message());
-        let t = CONFIG_TEMPLATE.replace("ddp_atmos = 'streaming'", "ddp_atmos = 'x'");
-        assert!(toml::from_str::<Config>(&t).is_err());
-        let t = CONFIG_TEMPLATE.replace("ac4_ims = 'general'", "ac4_ims = 'x'");
-        let e = toml::from_str::<Config>(&t).unwrap_err();
-        assert!(e.message().contains("x"), "{}", e.message());
-        let t = CONFIG_TEMPLATE.replace("ac4_ims = 'general'", "ac4_ims = 'Music'");
-        assert!(toml::from_str::<Config>(&t).is_err());
+        let t = CONFIG_TEMPLATE.replace("ddp_mode = 'standard'", "ddp_mode = 'nope'");
+        let e = parse_err(&t);
+        assert!(e.contains("nope"), "{e}");
+        let t = CONFIG_TEMPLATE.replace("ddp_atmos_mode = 'streaming'", "ddp_atmos_mode = 'x'");
+        assert!(Config::parse(&t).is_err());
+        let t = CONFIG_TEMPLATE.replace("ac4_ims_mode = 'general'", "ac4_ims_mode = 'x'");
+        let e = parse_err(&t);
+        assert!(e.contains("x"), "{e}");
+        let t = CONFIG_TEMPLATE.replace("ac4_ims_mode = 'general'", "ac4_ims_mode = 'Music'");
+        assert!(Config::parse(&t).is_err());
+    }
+
+    #[test]
+    fn invalid_output_template_is_an_error() {
+        let t = CONFIG_TEMPLATE.replace("output_template = '{stem}'", "output_template = '{nope}'");
+        assert!(parse_err(&t).contains("invalid output template"));
+        let t = CONFIG_TEMPLATE.replace("output_template = '{stem}'", "output_template = ''");
+        assert_eq!(parse(&t).output.template, "{stem}");
     }
 
     #[test]
     fn ac4_ims_mode_is_optional_in_the_config() {
-        assert!(CONFIG_TEMPLATE.contains("\n    ac4_ims = 'general'"));
-        let config: Config = toml::from_str(CONFIG_TEMPLATE).unwrap();
-        assert_eq!(config.default_modes.ac4_ims, Ac4ImsMode::General);
-        let without = CONFIG_TEMPLATE.replace("    ac4_ims = 'general' # general/music\n", "");
-        assert!(!without.contains("ac4_ims = 'general'"));
-        let config: Config = toml::from_str(&without).unwrap();
-        assert_eq!(config.default_modes.ac4_ims, Ac4ImsMode::General);
-        let music = CONFIG_TEMPLATE.replace("ac4_ims = 'general'", "ac4_ims = 'music'");
-        let config: Config = toml::from_str(&music).unwrap();
-        assert_eq!(config.default_modes.ac4_ims, Ac4ImsMode::Music);
+        assert!(CONFIG_TEMPLATE.contains("\n    ac4_ims_mode = 'general'"));
+        assert_eq!(
+            parse(CONFIG_TEMPLATE).default_modes.ac4_ims,
+            Ac4ImsMode::General
+        );
+        let without = CONFIG_TEMPLATE.replace("ac4_ims_mode = 'general'", "");
+        assert_eq!(parse(&without).default_modes.ac4_ims, Ac4ImsMode::General);
+        let music = CONFIG_TEMPLATE.replace("ac4_ims_mode = 'general'", "ac4_ims_mode = 'music'");
+        assert_eq!(parse(&music).default_modes.ac4_ims, Ac4ImsMode::Music);
+    }
+
+    #[test]
+    fn default_values_merge_the_user_defaults() {
+        let user: toml::Table =
+            "[defaults]\nddp_mode = 'bluray'\n[defaults.bitrates]\ndd_1_0 = 99\n"
+                .parse()
+                .unwrap();
+        let (b, m) = default_values_of(Some(user));
+        assert_eq!(b.dd_1_0, 99);
+        assert_eq!(b.dd_2_0, 256);
+        assert_eq!(m.ddp, DdpMode::Bluray);
+        let (b, m) = default_values_of(None);
+        assert_eq!((b.dd_1_0, m.ddp), (128, DdpMode::Standard));
     }
 
     #[test]
     fn finds_missing_keys() {
-        let table: toml::Table = "logo = 1\ntemp_path = ''\n".parse().unwrap();
-        assert_eq!(
-            missing_keys(&table),
-            ["max_instances", "default_bitrates", "summary_sections"]
-        );
+        let table: toml::Table = "logo = 1\nconfig_version = 2\n".parse().unwrap();
+        assert_eq!(missing_keys(&table), ["summary_sections", "defaults"]);
         let full: toml::Table = CONFIG_TEMPLATE.parse().unwrap();
         assert!(missing_keys(&full).is_empty());
     }

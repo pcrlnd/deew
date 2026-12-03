@@ -1,6 +1,6 @@
 //! The "Encoding summary" table: content and a rich-compatible renderer.
 
-use crate::config::SummarySections;
+use crate::config::{SummarySection, SummarySections};
 use crate::error::escape;
 use crate::markup::{balanced, strip, visible_width};
 use crate::plan::{Format, Profile71, channel_name, filename_delay};
@@ -191,101 +191,116 @@ pub fn delay_summary(arg: Option<&str>, files: &[String]) -> Result<String, ()> 
 }
 
 pub fn summary_rows(d: &SummaryData) -> Vec<Row> {
-    let mut rows = Vec::new();
-    if d.sections.deew_info {
-        rows.push(row(
-            &["[bold cyan]Version", env!("CARGO_PKG_VERSION")],
-            false,
-        ));
-        rows.push(row(&["[bold cyan]Latest", &d.latest], true));
-    }
-    if d.sections.binaries {
-        let cells = binary_cells(&d.versions);
-        let last = cells.len() - 1;
-        for (i, (label, cell)) in cells.iter().enumerate() {
-            rows.push(row(&[&format!("[cyan]{label}"), cell], i == last));
-        }
-    }
-    if d.sections.input_info {
-        rows.push(row(&["[bold yellow]Input(s)"], false));
-        match &d.master_source {
-            Some(source) => rows.push(row(&["Source", &escape(source)], false)),
-            None => {
-                let channels = input_channels(d.channels);
-                let channels = if let Some((layout, carrier)) = &d.auro {
-                    auro_text(layout.as_deref(), carrier.as_deref())
-                } else if d.dtsx {
-                    format!("DTS:X {channels}")
-                } else {
-                    channels
-                };
-                rows.push(row(&["Channels", &channels], false));
+    let mut rows: Vec<Row> = Vec::new();
+    for section in &d.sections.order {
+        let start = rows.len();
+        match section {
+            SummarySection::DeewInfo => {
+                rows.push(row(
+                    &["[bold cyan]Version", env!("CARGO_PKG_VERSION")],
+                    false,
+                ));
+                rows.push(row(&["[bold cyan]Latest", &d.latest], true));
             }
+            SummarySection::Binaries => {
+                let cells = binary_cells(&d.versions);
+                let last = cells.len() - 1;
+                for (i, (label, cell)) in cells.iter().enumerate() {
+                    rows.push(row(&[&format!("[cyan]{label}"), cell], i == last));
+                }
+            }
+            SummarySection::InputInfo => {
+                rows.push(row(&["[bold yellow]Input(s)"], false));
+                match &d.master_source {
+                    Some(source) => rows.push(row(&["Source", &escape(source)], false)),
+                    None => {
+                        let channels = input_channels(d.channels);
+                        let channels = if let Some((layout, carrier)) = &d.auro {
+                            auro_text(layout.as_deref(), carrier.as_deref())
+                        } else if d.dtsx {
+                            format!("DTS:X {channels}")
+                        } else {
+                            channels
+                        };
+                        rows.push(row(&["Channels", &channels], false));
+                    }
+                }
+                rows.push(row(
+                    &["Sample rate", &sample_rate_cell(d.sample_rates)],
+                    false,
+                ));
+                if d.master_source.is_none() {
+                    rows.push(row(&["Bit depth", &bit_depth_cell(d.bit_depths)], false));
+                }
+                rows.push(row(&["Files", &d.files.to_string()], true));
+            }
+            SummarySection::OutputInfo if !d.measure_only => {
+                rows.push(row(&["[bold yellow]Output"], false));
+                rows.push(row(&["Format", d.format.summary_name()], false));
+                if let Some(mode) = d.mode {
+                    rows.push(row(&["Mode", mode], false));
+                }
+                rows.push(row(&["Channels", &d.output_channels], false));
+                if let Some(profile) = d.profile {
+                    let text = match profile {
+                        Profile71::Standard => "Standard (dee_shim)",
+                        Profile71::Bluray => "Blu-ray",
+                    };
+                    rows.push(row(&["Profile", text], false));
+                }
+                let bitrate = match (d.format, d.bitrate) {
+                    (Format::Thd, _) | (_, None) => "N/A".to_string(),
+                    (_, Some(b)) => format!("{b} kbps"),
+                };
+                rows.push(row(&["Bitrate", &bitrate], false));
+                let dialnorm = if d.dialnorm == 0 {
+                    "auto (0)".to_string()
+                } else {
+                    format!("{} dB", d.dialnorm)
+                };
+                rows.push(row(&["Dialnorm", &dialnorm], false));
+                let names = !d.output_names.is_empty();
+                rows.push(row(&["Directory", &escape(d.output_dir)], !names));
+                for (i, name) in d.output_names.iter().enumerate() {
+                    let label = if i == 0 { "File name" } else { "" };
+                    rows.push(row(&[label, &escape(name)], i + 1 == d.output_names.len()));
+                }
+            }
+            SummarySection::Other => {
+                rows.push(row(&["[bold yellow]Other"], false));
+                rows.push(row(&["Max instances", &format_g(d.instances)], false));
+                if let Some(piping) = &d.piping {
+                    rows.push(row(&["Piping", piping], false));
+                }
+                if let Some(truehdd) = &d.truehdd {
+                    rows.push(row(&["truehdd", truehdd], false));
+                }
+                if let Some(harletty) = &d.harletty {
+                    rows.push(row(&["harletty", harletty], false));
+                }
+                rows.push(row(&["Delay", &d.delay], false));
+                rows.push(Row {
+                    fold: true,
+                    ..row(&["Temp path", &escape(d.temp_path)], false)
+                });
+            }
+            _ => {}
         }
-        rows.push(row(
-            &["Sample rate", &sample_rate_cell(d.sample_rates)],
-            false,
-        ));
-        if d.master_source.is_none() {
-            rows.push(row(&["Bit depth", &bit_depth_cell(d.bit_depths)], false));
+        // every section ends with a separator; the one after the last row is
+        // not drawn, so any order has exactly one between two sections
+        if rows.len() > start {
+            rows.last_mut().unwrap().end_section = true;
         }
-        rows.push(row(&["Files", &d.files.to_string()], true));
     }
-    if !d.measure_only && d.sections.output_info {
-        rows.push(row(&["[bold yellow]Output"], false));
-        rows.push(row(&["Format", d.format.summary_name()], false));
-        if let Some(mode) = d.mode {
-            rows.push(row(&["Mode", mode], false));
-        }
-        rows.push(row(&["Channels", &d.output_channels], false));
-        if let Some(profile) = d.profile {
-            let text = match profile {
-                Profile71::Standard => "Standard (dee_shim)",
-                Profile71::Bluray => "Blu-ray",
-            };
-            rows.push(row(&["Profile", text], false));
-        }
-        let bitrate = match (d.format, d.bitrate) {
-            (Format::Thd, _) | (_, None) => "N/A".to_string(),
-            (_, Some(b)) => format!("{b} kbps"),
-        };
-        rows.push(row(&["Bitrate", &bitrate], false));
-        let dialnorm = if d.dialnorm == 0 {
-            "auto (0)".to_string()
-        } else {
-            format!("{} dB", d.dialnorm)
-        };
-        rows.push(row(&["Dialnorm", &dialnorm], false));
-        let names = !d.output_names.is_empty();
-        rows.push(row(&["Directory", &escape(d.output_dir)], !names));
-        for (i, name) in d.output_names.iter().enumerate() {
-            let label = if i == 0 { "File name" } else { "" };
-            rows.push(row(&[label, &escape(name)], i + 1 == d.output_names.len()));
-        }
-    }
-    if d.sections.other {
-        rows.push(row(&["[bold yellow]Other"], false));
-        rows.push(row(&["Max instances", &format_g(d.instances)], false));
-        if let Some(piping) = &d.piping {
-            rows.push(row(&["Piping", piping], false));
-        }
-        if let Some(truehdd) = &d.truehdd {
-            rows.push(row(&["truehdd", truehdd], false));
-        }
-        if let Some(harletty) = &d.harletty {
-            rows.push(row(&["harletty", harletty], false));
-        }
-        rows.push(row(&["Delay", &d.delay], false));
-        rows.push(Row {
-            fold: true,
-            ..row(&["Temp path", &escape(d.temp_path)], false)
-        });
+    if d.sections.order.last() == Some(&SummarySection::Other) {
+        // nothing follows the last row
+        rows.last_mut().unwrap().end_section = false;
     }
     rows
 }
 
 pub fn any_section(s: &SummarySections) -> bool {
-    s.deew_info || s.binaries || s.input_info || s.output_info || s.other
+    !s.order.is_empty()
 }
 
 /// The "Latest" cell: highlighted when a newer release exists.
@@ -654,12 +669,10 @@ mod tests {
     }
 
     fn sections(all: bool) -> SummarySections {
-        SummarySections {
-            deew_info: all,
-            binaries: all,
-            input_info: all,
-            output_info: all,
-            other: all,
+        if all {
+            SummarySections::all()
+        } else {
+            SummarySections::default()
         }
     }
 
@@ -709,13 +722,12 @@ mod tests {
         for case in cases.as_array().unwrap() {
             let p = &case["params"];
             let s = |key: &str| p[key].as_str().unwrap();
-            let sec = |key: &str| p["sections"][key].as_bool().unwrap();
             let sections = SummarySections {
-                deew_info: sec("deew_info"),
-                binaries: sec("binaries"),
-                input_info: sec("input_info"),
-                output_info: sec("output_info"),
-                other: sec("other"),
+                order: SummarySections::all()
+                    .order
+                    .into_iter()
+                    .filter(|s| p["sections"][s.name()].as_bool().unwrap())
+                    .collect(),
             };
             let bit_depths: Vec<u32> = p["bit_depths"]
                 .as_array()
@@ -774,7 +786,7 @@ mod tests {
                 rows.remove(files);
                 rows[files - 1].end_section = true;
             }
-            if sections.other {
+            if sections.has(SummarySection::Other) {
                 let other = rows
                     .iter()
                     .position(|r| r.cells[0].contains("Other"))
@@ -880,6 +892,48 @@ mod tests {
     }
 
     #[test]
+    fn sections_follow_the_list_order() {
+        let sections = SummarySections {
+            order: vec![
+                SummarySection::Other,
+                SummarySection::InputInfo,
+                SummarySection::DeewInfo,
+            ],
+        };
+        let rows = summary_rows(&data(&sections));
+        let at = |label: &str| {
+            rows.iter()
+                .position(|r| r.cells[0].contains(label))
+                .unwrap()
+        };
+        assert!(at("Other") < at("Input") && at("Input") < at("Version"));
+        assert!(!rows.iter().any(|r| r.cells[0].contains("Output")));
+        // a separator after each section but the last, none doubled
+        let seps = rows.iter().filter(|r| r.end_section).count();
+        assert_eq!(seps, 3); // the last one is not drawn
+        assert!(rows[at("Input") - 1].end_section);
+        assert!(rows[at("Version") - 1].end_section);
+        let text = strip(&render_table("Encoding summary", &rows, 100));
+        assert_eq!(text.matches('├').count(), 2, "{text}");
+        assert!(text.find("Max instances").unwrap() < text.find("Version").unwrap());
+    }
+
+    #[test]
+    fn measure_only_output_section_leaves_no_separator() {
+        let sections = SummarySections {
+            order: vec![
+                SummarySection::InputInfo,
+                SummarySection::OutputInfo,
+                SummarySection::Other,
+            ],
+        };
+        let mut d = data(&sections);
+        d.measure_only = true;
+        let rows = summary_rows(&d);
+        assert_eq!(rows.iter().filter(|r| r.end_section).count(), 1);
+    }
+
+    #[test]
     fn input_section_rows() {
         let sections = sections(true);
         let rows = summary_rows(&data(&sections));
@@ -948,7 +1002,7 @@ mod tests {
     #[test]
     fn sections_and_output_variants() {
         let mut s = sections(false);
-        s.output_info = true;
+        s.order.push(SummarySection::OutputInfo);
         let mut d = data(&s);
         d.format = Format::Thd;
         d.bitrate = None;
@@ -987,7 +1041,7 @@ mod tests {
     #[test]
     fn binaries_section_order() {
         let mut s = sections(false);
-        s.binaries = true;
+        s.order.push(SummarySection::Binaries);
         let mut d = data(&s);
         d.versions.shim = Version::Found("0.1.0".into());
         d.versions.ffprobe = Version::CouldntParse;
@@ -1034,7 +1088,7 @@ mod tests {
     #[test]
     fn dtsx_input_is_shown_with_its_bed() {
         let mut s = sections(false);
-        s.input_info = true;
+        s.order.push(SummarySection::InputInfo);
         let mut d = data(&s);
         d.channels = 8;
         d.dtsx = true;
@@ -1044,7 +1098,7 @@ mod tests {
     #[test]
     fn auro_input_is_shown_with_layout_and_carrier() {
         let mut s = sections(false);
-        s.input_info = true;
+        s.order.push(SummarySection::InputInfo);
         let mut d = data(&s);
         d.channels = 8;
         d.auro = Some((Some("13.1".into()), Some("7.1".into())));
@@ -1062,7 +1116,7 @@ mod tests {
     #[test]
     fn odd_input_channels_do_not_panic() {
         let mut s = sections(false);
-        s.input_info = true;
+        s.order.push(SummarySection::InputInfo);
         let mut d = data(&s);
         d.channels = 3;
         assert_eq!(summary_rows(&d)[1].cells, ["Channels", "3 channels"]);
@@ -1109,8 +1163,8 @@ mod tests {
     #[test]
     fn long_directory_keeps_layout() {
         let mut s = sections(false);
-        s.output_info = true;
-        s.other = true;
+        s.order.push(SummarySection::OutputInfo);
+        s.order.push(SummarySection::Other);
         let mut d = data(&s);
         let long = "/mnt/x/some very/long output directory/with many/nested/components/and/more";
         d.output_dir = long;

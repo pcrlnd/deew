@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { AnchorHeading } from "@/components/anchor-heading"
 import { chains, loudnessTrees } from "./tool-chain/chains"
 import { Chip } from "./tool-chain/chip"
 import "./tool-chain/tool-chain.css"
@@ -222,12 +223,16 @@ export default function ToolChain() {
             </div>
           </header>
 
-          <section>
+          <section id="the-whole-chain">
             <div className="sec-head">
-              <h2>
+              <AnchorHeading
+                as="h2"
+                target="the-whole-chain"
+                label="The whole chain"
+              >
                 <WorkflowIcon />
                 The whole chain
-              </h2>
+              </AnchorHeading>
               <p>
                 Three lanes: probing (always), the channel path (DD, DDP,
                 TrueHD, AC4, AC4 IMS, AAC) and the Atmos path (ddp-atmos,
@@ -262,24 +267,37 @@ export default function ToolChain() {
                 <path
                   className="wire"
                   markerEnd="url(#ah)"
-                  d={ortho([[130,237],[154,237],[154,45],[178,45]])}
+                  d={ortho([
+                    [130, 237],
+                    [154, 237],
+                    [154, 45],
+                    [178, 45],
+                  ])}
                 />
                 <g transform="translate(0 52)">
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d="M130,205 L178,205"
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[105,240],[105,335],[366,335]])}
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[75,240],[75,415],[178,415]])}
-                />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d="M130,205 L178,205"
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [105, 240],
+                      [105, 335],
+                      [366, 335],
+                    ])}
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [75, 240],
+                      [75, 415],
+                      [178, 415],
+                    ])}
+                  />
                 </g>
                 <path
                   className="wire"
@@ -292,16 +310,21 @@ export default function ToolChain() {
                   d="M500,45 L548,45"
                 />
                 <g transform="translate(0 52)">
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d="M320,205 L368,205"
-                />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d="M320,205 L368,205"
+                  />
                 </g>
                 <path
                   className="wire opt"
                   markerEnd="url(#ah)"
-                  d={ortho([[500,244],[519,244],[519,140],[538,140]])}
+                  d={ortho([
+                    [500, 244],
+                    [519, 244],
+                    [519, 140],
+                    [538, 140],
+                  ])}
                 />
                 <path
                   className="wire opt"
@@ -314,116 +337,145 @@ export default function ToolChain() {
                   d="M700,230 L878,230"
                 />
                 <g transform="translate(0 52)">
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d="M500,212 L878,212"
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[320,408],[343,408],[343,355],[366,355]])}
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[500,355],[534,355],[534,408],[568,408]])}
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[740,415],[830,415],[830,250],[878,250]])}
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[320,423],[343,423],[343,475],[368,475]])}
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[45,240],[45,500],[368,500]])}
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d={ortho([[500,475],[534,475],[534,423],[568,423]])}
-                />
-                <path
-                  className="wire"
-                  markerEnd="url(#ah)"
-                  d="M1010,270 L1010,378"
-                />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d="M500,212 L878,212"
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [320, 408],
+                      [343, 408],
+                      [343, 355],
+                      [366, 355],
+                    ])}
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [500, 355],
+                      [534, 355],
+                      [534, 408],
+                      [568, 408],
+                    ])}
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [740, 415],
+                      [830, 415],
+                      [830, 250],
+                      [878, 250],
+                    ])}
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [320, 423],
+                      [343, 423],
+                      [343, 475],
+                      [368, 475],
+                    ])}
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [45, 240],
+                      [45, 500],
+                      [368, 500],
+                    ])}
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d={ortho([
+                      [500, 475],
+                      [534, 475],
+                      [534, 423],
+                      [568, 423],
+                    ])}
+                  />
+                  <path
+                    className="wire"
+                    markerEnd="url(#ah)"
+                    d="M1010,270 L1010,378"
+                  />
                 </g>
                 <text className="lbl" x="344" y="36" textAnchor="middle">
                   JSON
                 </text>
                 <g transform="translate(0 52)">
-                <text className="lbl" x="344" y="196" textAnchor="middle">
-                  PCM
-                </text>
-                <text className="lbl" x="510" y="228" textAnchor="start">
-                  -i /dev/stdin
-                </text>
-                <text className="lbl" x="510" y="244" textAnchor="start">
-                  (Windows: named_pipe://\\.\pipe\deew-PID-JOB)
-                </text>
-                <text className="lbl" x="526" y="419" textAnchor="end">
-                  writes
-                </text>
-                <text className="lbl" x="352" y="419" textAnchor="start">
-                  pipe
-                </text>
-                <text className="lbl" x="820" y="335" textAnchor="end">
-                  -i NAME.atmos
-                </text>
-                <text className="lbl" x="236" y="327" textAnchor="middle">
-                  raw .thd (Atmos): read directly
-                </text>
-                <text className="lbl" x="215" y="492" textAnchor="middle">
-                  raw .dts (DTS:X / Auro-3D): read directly
-                </text>
-                <text className="lbl" x="128" y="407" textAnchor="middle">
-                  container
-                </text>
-                <text className="lbl" x="1022" y="330" textAnchor="start">
-                  -o
-                </text>
+                  <text className="lbl" x="344" y="196" textAnchor="middle">
+                    PCM
+                  </text>
+                  <text className="lbl" x="510" y="228" textAnchor="start">
+                    -i /dev/stdin
+                  </text>
+                  <text className="lbl" x="510" y="244" textAnchor="start">
+                    (Windows: named_pipe://\\.\pipe\deew-PID-JOB)
+                  </text>
+                  <text className="lbl" x="526" y="419" textAnchor="end">
+                    writes
+                  </text>
+                  <text className="lbl" x="352" y="419" textAnchor="start">
+                    pipe
+                  </text>
+                  <text className="lbl" x="820" y="335" textAnchor="end">
+                    -i NAME.atmos
+                  </text>
+                  <text className="lbl" x="236" y="327" textAnchor="middle">
+                    raw .thd (Atmos): read directly
+                  </text>
+                  <text className="lbl" x="215" y="492" textAnchor="middle">
+                    raw .dts (DTS:X / Auro-3D): read directly
+                  </text>
+                  <text className="lbl" x="128" y="407" textAnchor="middle">
+                    container
+                  </text>
+                  <text className="lbl" x="1022" y="330" textAnchor="start">
+                    -o
+                  </text>
                 </g>
 
                 <g transform="translate(0 52)">
-                <DiagramNode
-                  kind="file"
-                  icon={FileInputIcon}
-                  textClass="t-file"
-                  x={75}
-                  y={198}
-                  name="IN"
-                >
-                  <rect
-                    className="b-file"
-                    x="20"
-                    y="170"
-                    width="110"
-                    height="70"
-                  />
-                  <text
-                    className="t-file t-sub"
-                    x="75"
-                    y="216"
-                    textAnchor="middle"
+                  <DiagramNode
+                    kind="file"
+                    icon={FileInputIcon}
+                    textClass="t-file"
+                    x={75}
+                    y={198}
+                    name="IN"
                   >
-                    wav, flac, ac3,
-                  </text>
-                  <text
-                    className="t-file t-sub"
-                    x="75"
-                    y="230"
-                    textAnchor="middle"
-                  >
-                    thd, mkv, m2ts…
-                  </text>
-                </DiagramNode>
+                    <rect
+                      className="b-file"
+                      x="20"
+                      y="170"
+                      width="110"
+                      height="70"
+                    />
+                    <text
+                      className="t-file t-sub"
+                      x="75"
+                      y="216"
+                      textAnchor="middle"
+                    >
+                      wav, flac, ac3,
+                    </text>
+                    <text
+                      className="t-file t-sub"
+                      x="75"
+                      y="230"
+                      textAnchor="middle"
+                    >
+                      thd, mkv, m2ts…
+                    </text>
+                  </DiagramNode>
                 </g>
 
                 <DiagramNode
@@ -500,62 +552,62 @@ export default function ToolChain() {
                 </DiagramNode>
 
                 <g transform="translate(0 52)">
-                <DiagramNode
-                  kind="tool"
-                  icon={AudioWaveformIcon}
-                  textClass="t-tool"
-                  x={250}
-                  y={198}
-                  name="ffmpeg"
-                >
-                  <rect
-                    className="b-tool"
-                    x="180"
-                    y="170"
-                    width="140"
-                    height="70"
-                  />
-                  <text
-                    className="t-tool t-sub"
-                    x="250"
-                    y="216"
-                    textAnchor="middle"
+                  <DiagramNode
+                    kind="tool"
+                    icon={AudioWaveformIcon}
+                    textClass="t-tool"
+                    x={250}
+                    y={198}
+                    name="ffmpeg"
                   >
-                    pan / downmix /
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="250"
-                    y="230"
-                    textAnchor="middle"
+                    <rect
+                      className="b-tool"
+                      x="180"
+                      y="170"
+                      width="140"
+                      height="70"
+                    />
+                    <text
+                      className="t-tool t-sub"
+                      x="250"
+                      y="216"
+                      textAnchor="middle"
+                    >
+                      pan / downmix /
+                    </text>
+                    <text
+                      className="t-tool t-sub"
+                      x="250"
+                      y="230"
+                      textAnchor="middle"
+                    >
+                      resample → PCM
+                    </text>
+                  </DiagramNode>
+                  <DiagramNode
+                    kind="file"
+                    icon={FileAudioIcon}
+                    textClass="t-file"
+                    x={435}
+                    y={202}
+                    name="PCM pipe"
                   >
-                    resample → PCM
-                  </text>
-                </DiagramNode>
-                <DiagramNode
-                  kind="file"
-                  icon={FileAudioIcon}
-                  textClass="t-file"
-                  x={435}
-                  y={202}
-                  name="PCM pipe"
-                >
-                  <rect
-                    className="b-file"
-                    x="370"
-                    y="180"
-                    width="130"
-                    height="50"
-                  />
-                  <text
-                    className="t-file t-sub"
-                    x="435"
-                    y="219"
-                    textAnchor="middle"
-                  >
-                    or NAME.wav
-                  </text>
-                </DiagramNode>
+                    <rect
+                      className="b-file"
+                      x="370"
+                      y="180"
+                      width="130"
+                      height="50"
+                    />
+                    <text
+                      className="t-file t-sub"
+                      x="435"
+                      y="219"
+                      textAnchor="middle"
+                    >
+                      or NAME.wav
+                    </text>
+                  </DiagramNode>
                 </g>
                 <a href="#loudness">
                   <DiagramNode
@@ -609,244 +661,248 @@ export default function ToolChain() {
                 </DiagramNode>
 
                 <g transform="translate(0 52)">
-                <DiagramNode
-                  kind="tool"
-                  icon={CopyIcon}
-                  textClass="t-tool"
-                  x={250}
-                  y={408}
-                  name="ffmpeg"
-                >
-                  <rect
-                    className="b-tool"
-                    x="180"
-                    y="380"
-                    width="140"
-                    height="70"
-                  />
-                  <text
-                    className="t-tool t-sub"
-                    x="250"
-                    y="426"
-                    textAnchor="middle"
+                  <DiagramNode
+                    kind="tool"
+                    icon={CopyIcon}
+                    textClass="t-tool"
+                    x={250}
+                    y={408}
+                    name="ffmpeg"
                   >
-                    copy track TI (mkv,
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="250"
-                    y="440"
-                    textAnchor="middle"
+                    <rect
+                      className="b-tool"
+                      x="180"
+                      y="380"
+                      width="140"
+                      height="70"
+                    />
+                    <text
+                      className="t-tool t-sub"
+                      x="250"
+                      y="426"
+                      textAnchor="middle"
+                    >
+                      copy track TI (mkv,
+                    </text>
+                    <text
+                      className="t-tool t-sub"
+                      x="250"
+                      y="440"
+                      textAnchor="middle"
+                    >
+                      mka, m2ts) or → wav
+                    </text>
+                  </DiagramNode>
+                  <DiagramNode
+                    kind="tool"
+                    icon={PackageOpenIcon}
+                    textClass="t-tool"
+                    x={435}
+                    y={348}
+                    name="truehdd"
                   >
-                    mka, m2ts) or → wav
-                  </text>
-                </DiagramNode>
-                <DiagramNode
-                  kind="tool"
-                  icon={PackageOpenIcon}
-                  textClass="t-tool"
-                  x={435}
-                  y={348}
-                  name="truehdd"
-                >
-                  <rect
-                    className="b-tool"
-                    x="370"
-                    y="320"
-                    width="130"
-                    height="70"
-                  />
-                  <text
-                    className="t-tool t-sub"
-                    x="435"
-                    y="366"
-                    textAnchor="middle"
+                    <rect
+                      className="b-tool"
+                      x="370"
+                      y="320"
+                      width="130"
+                      height="70"
+                    />
+                    <text
+                      className="t-tool t-sub"
+                      x="435"
+                      y="366"
+                      textAnchor="middle"
+                    >
+                      decode
+                    </text>
+                    <text
+                      className="t-tool t-sub"
+                      x="435"
+                      y="380"
+                      textAnchor="middle"
+                    >
+                      presentation 3
+                    </text>
+                  </DiagramNode>
+                  <DiagramNode
+                    kind="tool"
+                    icon={PackageOpenIcon}
+                    textClass="t-tool"
+                    x={435}
+                    y={468}
+                    name="harletty"
                   >
-                    decode
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="435"
-                    y="380"
-                    textAnchor="middle"
+                    <rect
+                      className="b-tool"
+                      x="370"
+                      y="440"
+                      width="130"
+                      height="70"
+                    />
+                    <text
+                      className="t-tool t-sub"
+                      x="435"
+                      y="486"
+                      textAnchor="middle"
+                    >
+                      decode
+                    </text>
+                    <text
+                      className="t-tool t-sub"
+                      x="435"
+                      y="500"
+                      textAnchor="middle"
+                    >
+                      DTS:X · Auro-3D
+                    </text>
+                  </DiagramNode>
+                  <DiagramNode
+                    kind="file"
+                    icon={BoxIcon}
+                    textClass="t-file"
+                    x={655}
+                    y={412}
+                    name="NAME.atmos"
                   >
-                    presentation 3
-                  </text>
-                </DiagramNode>
-                <DiagramNode
-                  kind="tool"
-                  icon={PackageOpenIcon}
-                  textClass="t-tool"
-                  x={435}
-                  y={468}
-                  name="harletty"
-                >
-                  <rect
-                    className="b-tool"
-                    x="370"
-                    y="440"
-                    width="130"
-                    height="70"
-                  />
-                  <text
-                    className="t-tool t-sub"
-                    x="435"
-                    y="486"
-                    textAnchor="middle"
-                  >
-                    decode
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="435"
-                    y="500"
-                    textAnchor="middle"
-                  >
-                    DTS:X · Auro-3D
-                  </text>
-                </DiagramNode>
-                <DiagramNode
-                  kind="file"
-                  icon={BoxIcon}
-                  textClass="t-file"
-                  x={655}
-                  y={412}
-                  name="NAME.atmos"
-                >
-                  <rect
-                    className="b-file"
-                    x="570"
-                    y="390"
-                    width="170"
-                    height="50"
-                  />
-                  <text
-                    className="t-file t-sub"
-                    x="655"
-                    y="429"
-                    textAnchor="middle"
-                  >
-                    + .metadata + .audio (DAMF)
-                  </text>
-                </DiagramNode>
+                    <rect
+                      className="b-file"
+                      x="570"
+                      y="390"
+                      width="170"
+                      height="50"
+                    />
+                    <text
+                      className="t-file t-sub"
+                      x="655"
+                      y="429"
+                      textAnchor="middle"
+                    >
+                      + .metadata + .audio (DAMF)
+                    </text>
+                  </DiagramNode>
 
-                <g transform="translate(-40 0)">
-                <rect
-                  className="b-frame"
-                  x="900"
-                  y="88"
-                  width="200"
-                  height="252"
-                />
-                <DiagramNode
-                  kind="tool"
-                  icon={CpuIcon}
-                  textClass="t-tool"
-                  x={1000}
-                  y={178}
-                  name="DEE encoder"
-                >
-                  <rect
-                    className="b-tool"
-                    x="920"
-                    y="150"
-                    width="160"
-                    height="120"
-                  />
-                  <text
-                    className="t-tool t-sub"
-                    x="1000"
-                    y="198"
-                    textAnchor="middle"
-                  >
-                    dee_ddp_encoder
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="1000"
-                    y="213"
-                    textAnchor="middle"
-                  >
-                    dee_ddpjoc_encoder
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="1000"
-                    y="228"
-                    textAnchor="middle"
-                  >
-                    dee_dthd_encoder
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="1000"
-                    y="243"
-                    textAnchor="middle"
-                  >
-                    dee_ac4(ajoc|ims)_encoder
-                  </text>
-                  <text
-                    className="t-tool t-sub"
-                    x="1000"
-                    y="258"
-                    textAnchor="middle"
-                  >
-                    dee_aac_encoder
-                  </text>
-                </DiagramNode>
-                <DiagramNode
-                  kind="shim"
-                  icon={PuzzleIcon}
-                  textClass="t-shim"
-                  x={975}
-                  y={300}
-                  name="dee_shim"
-                >
-                  <text
-                    className="t-shim t-sub"
-                    x="975"
-                    y="318"
-                    textAnchor="middle"
-                  >
-                    wraps it when needed
-                  </text>
-                </DiagramNode>
+                  <g transform="translate(-40 0)">
+                    <rect
+                      className="b-frame"
+                      x="900"
+                      y="88"
+                      width="200"
+                      height="252"
+                    />
+                    <DiagramNode
+                      kind="tool"
+                      icon={CpuIcon}
+                      textClass="t-tool"
+                      x={1000}
+                      y={178}
+                      name="DEE encoder"
+                    >
+                      <rect
+                        className="b-tool"
+                        x="920"
+                        y="150"
+                        width="160"
+                        height="120"
+                      />
+                      <text
+                        className="t-tool t-sub"
+                        x="1000"
+                        y="198"
+                        textAnchor="middle"
+                      >
+                        dee_ddp_encoder
+                      </text>
+                      <text
+                        className="t-tool t-sub"
+                        x="1000"
+                        y="213"
+                        textAnchor="middle"
+                      >
+                        dee_ddpjoc_encoder
+                      </text>
+                      <text
+                        className="t-tool t-sub"
+                        x="1000"
+                        y="228"
+                        textAnchor="middle"
+                      >
+                        dee_dthd_encoder
+                      </text>
+                      <text
+                        className="t-tool t-sub"
+                        x="1000"
+                        y="243"
+                        textAnchor="middle"
+                      >
+                        dee_ac4(ajoc|ims)_encoder
+                      </text>
+                      <text
+                        className="t-tool t-sub"
+                        x="1000"
+                        y="258"
+                        textAnchor="middle"
+                      >
+                        dee_aac_encoder
+                      </text>
+                    </DiagramNode>
+                    <DiagramNode
+                      kind="shim"
+                      icon={PuzzleIcon}
+                      textClass="t-shim"
+                      x={975}
+                      y={300}
+                      name="dee_shim"
+                    >
+                      <text
+                        className="t-shim t-sub"
+                        x="975"
+                        y="318"
+                        textAnchor="middle"
+                      >
+                        wraps it when needed
+                      </text>
+                    </DiagramNode>
 
-                <DiagramNode
-                  kind="file"
-                  icon={FileCheckIcon}
-                  textClass="t-file"
-                  x={1000}
-                  y={402}
-                  name="OUT"
-                >
-                  <rect
-                    className="b-file"
-                    x="900"
-                    y="380"
-                    width="200"
-                    height="50"
-                  />
-                  <text
-                    className="t-file t-sub"
-                    x="1000"
-                    y="419"
-                    textAnchor="middle"
-                  >
-                    .ac3 .ec3 .eb3 .thd .ac4 .aac
-                  </text>
-                </DiagramNode>
-                </g>
+                    <DiagramNode
+                      kind="file"
+                      icon={FileCheckIcon}
+                      textClass="t-file"
+                      x={1000}
+                      y={402}
+                      name="OUT"
+                    >
+                      <rect
+                        className="b-file"
+                        x="900"
+                        y="380"
+                        width="200"
+                        height="50"
+                      />
+                      <text
+                        className="t-file t-sub"
+                        x="1000"
+                        y="419"
+                        textAnchor="middle"
+                      >
+                        .ac3 .ec3 .eb3 .thd .ac4 .aac
+                      </text>
+                    </DiagramNode>
+                  </g>
                 </g>
               </svg>
             </div>
           </section>
-          <section>
+          <section id="which-blocks-each-format-uses">
             <div className="sec-head">
-              <h2>
+              <AnchorHeading
+                as="h2"
+                target="which-blocks-each-format-uses"
+                label="Which blocks each format uses"
+              >
                 <Rows3Icon />
                 Which blocks each format uses
-              </h2>
+              </AnchorHeading>
               <p>
                 Left to right, as data flows. Dashed blocks only appear in the
                 case noted.
@@ -856,10 +912,14 @@ export default function ToolChain() {
           </section>
           <section id="loudness">
             <div className="sec-head">
-              <h2>
+              <AnchorHeading
+                as="h2"
+                target="loudness"
+                label="Loudness: -mo and -dn"
+              >
                 <GaugeIcon />
                 Loudness: -mo and -dn
-              </h2>
+              </AnchorHeading>
               <p>
                 What deew runs for <code>-mo</code> (measure only) and{" "}
                 <code>-dn</code> (custom dialnorm), by channel count and format.
@@ -875,17 +935,17 @@ export default function ToolChain() {
               encodes.
             </p>
           </section>
-          <section>
+          <section id="ddp-profiles">
             <div className="sec-head">
-              <h2>
+              <AnchorHeading as="h2" target="ddp-profiles" label="DDP profiles">
                 <SlidersHorizontalIcon />
                 DDP profiles
-              </h2>
+              </AnchorHeading>
               <p>
                 <code>--ddp-mode</code> picks the profile of 7.1 DDP (5.1 and
                 below are not affected), <code>--ddp-atmos-mode</code> the
                 profile of ddp-atmos. Without the option deew uses the config's{" "}
-                <code>[default_modes]</code>.
+                <code>[defaults]</code>.
               </p>
             </div>
             <div className="table-wrap">
@@ -1109,12 +1169,16 @@ export default function ToolChain() {
               allowed bitrate.
             </p>
           </section>
-          <section>
+          <section id="every-block-and-its-options">
             <div className="sec-head">
-              <h2>
+              <AnchorHeading
+                as="h2"
+                target="every-block-and-its-options"
+                label="Every block and its options"
+              >
                 <BlocksIcon />
                 Every block and its options
-              </h2>
+              </AnchorHeading>
               <p>
                 The exact argument lists deew builds, in order. <code>-la</code>{" "}
                 prints the same commands with your real paths.
@@ -1123,10 +1187,10 @@ export default function ToolChain() {
             <div className="modules">
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading as="h3" id="ffprobe" label="ffprobe">
                     <ScanSearchIcon />
                     ffprobe
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">
                     external · every input but Atmos masters
                   </span>
@@ -1175,10 +1239,14 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading
+                    as="h3"
+                    id="ffmpeg-convert"
+                    label="ffmpeg · convert"
+                  >
                     <AudioWaveformIcon />
                     ffmpeg · convert
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">external · channel formats</span>
                   <p>
                     Turns track <code>TI</code> into the PCM DEE reads, in DEE's
@@ -1414,10 +1482,14 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading
+                    as="h3"
+                    id="ffmpeg-copy-to-pipe"
+                    label="ffmpeg · copy to pipe"
+                  >
                     <CopyIcon />
                     ffmpeg · copy to pipe
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">external · Atmos from a container</span>
                   <p>
                     truehdd only reads raw TrueHD and harletty raw DTS, so for
@@ -1495,10 +1567,10 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading as="h3" id="truehdd" label="truehdd">
                     <PackageOpenIcon />
                     truehdd
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">
                     external · TrueHD Atmos sources of the Atmos formats and
                     ac4-ims
@@ -1565,10 +1637,10 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading as="h3" id="harletty" label="harletty">
                     <PackageOpenIcon />
                     harletty
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">
                     external · DTS:X and Auro-3D sources of the Atmos formats
                     and ac4-ims
@@ -1643,10 +1715,14 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading
+                    as="h3"
+                    id="atmos-masters"
+                    label="Atmos masters"
+                  >
                     <BoxIcon />
                     Atmos masters
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">no tool · read by DEE</span>
                   <p>
                     ADM BWF and DAMF masters go to DEE as they are: no ffprobe,
@@ -1695,10 +1771,14 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading
+                    as="h3"
+                    id="dee-measure-loudness"
+                    label="dee_measure_loudness"
+                  >
                     <GaugeIcon />
                     dee_measure_loudness
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">DEE · -mo / AC4 -dn</span>
                   <p>
                     A separate loudness pass, used by <code>-mo</code> and AC4{" "}
@@ -1749,10 +1829,10 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading as="h3" id="dee-encoders" label="DEE encoders">
                     <CpuIcon />
                     DEE encoders
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">DEE 6.7 · from the dee folder</span>
                   <p>
                     Every encode starts with{" "}
@@ -1928,7 +2008,7 @@ export default function ToolChain() {
                     {"\n                "}
                     <span className="m">
                       {
-                        "# --ac4-ims-mode music (or ac4_ims = 'music' in [default_modes]): -e mode=music:drc_profile=music_light and --loudness-management measure_only:dialogue_intelligence=0"
+                        "# --ac4-ims-mode music (or ac4_ims_mode = 'music' in [defaults]): -e mode=music:drc_profile=music_light and --loudness-management measure_only:dialogue_intelligence=0"
                       }
                     </span>
                     {"\n                "}
@@ -2098,10 +2178,10 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading as="h3" id="dee-shim" label="dee_shim">
                     <PuzzleIcon />
                     dee_shim
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag">
                     external · in front of a DEE encoder
                   </span>
@@ -2128,7 +2208,7 @@ export default function ToolChain() {
                       </li>
                       <li>
                         dee_shim 0.5.0 or newer (deew checks it, and truehdd
-                        0.6.3 or newer, <code>-gt</code> downloads the latest)
+                        0.7.1 or newer, <code>-gt</code> downloads the latest)
                       </li>
                     </ul>
                   </div>
@@ -2390,10 +2470,14 @@ export default function ToolChain() {
               </article>
               <article className="module">
                 <div className="module-head">
-                  <h3>
+                  <AnchorHeading
+                    as="h3"
+                    id="deew-between-the-blocks"
+                    label="deew between the blocks"
+                  >
                     <TerminalIcon />
                     deew between the blocks
-                  </h3>
+                  </AnchorHeading>
                   <span className="tag step">deew</span>
                   <p>
                     What deew does with the files and output streams that pass

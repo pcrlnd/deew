@@ -100,14 +100,27 @@ pub fn config_path(cli_dir: Option<&Path>) -> Option<PathBuf> {
     cli_dir.map(|dir| dir.join("config.toml"))
 }
 
-/// The `[default_bitrates]` table of a config text as key -> kbps. Empty if
-/// the text is not TOML or has no such table; non-integer values are skipped.
+/// The `[defaults.bitrates]` table of a config text (v1: `[default_bitrates]`,
+/// when it has no `config_version = 2`) as key -> kbps. Empty if the text is
+/// not TOML or has no such table; non-integer values are skipped.
 pub fn parse_default_bitrates(text: &str) -> BTreeMap<String, i64> {
-    text.parse::<toml::Table>()
-        .ok()
-        .and_then(|table| match table.get("default_bitrates") {
-            Some(toml::Value::Table(t)) => Some(t.clone()),
-            _ => None,
+    let table = text.parse::<toml::Table>().ok();
+    let v2 = table.as_ref().is_some_and(|t| {
+        t.get("config_version")
+            .and_then(toml::Value::as_integer)
+            .is_some_and(|v| v >= 2)
+    });
+    table
+        .and_then(|table| {
+            let found = if v2 {
+                table.get("defaults")?.get("bitrates")
+            } else {
+                table.get("default_bitrates")
+            };
+            match found {
+                Some(toml::Value::Table(t)) => Some(t.clone()),
+                _ => None,
+            }
         })
         .map(|t| {
             t.into_iter()
@@ -154,13 +167,18 @@ mod tests {
         assert!(json.contains(r#""auro":{"layout":"13.1","carrier":"7.1"}"#));
         assert!(json.contains(r#""dtsx":false"#));
 
-        let dtsx = auro
-            .replace(r#""dtsx":false"#, r#""dtsx":true"#)
-            .replace(r#""auro":{"carrier":"7.1","layout":"13.1"}"#, r#""auro":null"#);
+        let dtsx = auro.replace(r#""dtsx":false"#, r#""dtsx":true"#).replace(
+            r#""auro":{"carrier":"7.1","layout":"13.1"}"#,
+            r#""auro":null"#,
+        );
         let f = parse_probe_json(&dtsx).unwrap().files.remove(0);
         assert!(f.dtsx);
         assert_eq!(f.auro, None);
-        assert!(serde_json::to_string(&f).unwrap().contains(r#""auro":null"#));
+        assert!(
+            serde_json::to_string(&f)
+                .unwrap()
+                .contains(r#""auro":null"#)
+        );
     }
 
     #[test]
@@ -238,7 +256,7 @@ mod tests {
 
     #[test]
     fn default_bitrates_are_parsed() {
-        let text = "logo = 1\n[default_bitrates]\ndd_5_1 = 640\nddp_7_1_standard = 1024\nbad = 'x'\nf = 1.5\n";
+        let text = "config_version = 2\n[defaults.bitrates]\ndd_5_1 = 640\nddp_7_1_standard = 1024\nbad = 'x'\nf = 1.5\n";
         let map = parse_default_bitrates(text);
         assert_eq!(map.len(), 2);
         assert_eq!(map["dd_5_1"], 640);
@@ -246,6 +264,13 @@ mod tests {
         assert!(parse_default_bitrates("").is_empty());
         assert!(parse_default_bitrates("not [ toml").is_empty());
         assert!(parse_default_bitrates("logo = 1\n").is_empty());
+        assert!(parse_default_bitrates("config_version = 2\ndefaults = 3\n").is_empty());
+        assert!(
+            parse_default_bitrates("config_version = 2\n[default_bitrates]\na = 1\n").is_empty()
+        );
+        // v1 layout (read-only fallback)
+        let old = parse_default_bitrates("[default_bitrates]\nac4_2_0 = 256\n");
+        assert_eq!(old["ac4_2_0"], 256);
         assert!(parse_default_bitrates("default_bitrates = 3\n").is_empty());
     }
 
@@ -255,7 +280,10 @@ mod tests {
         let config = tmp.path().join("config.toml");
         assert!(default_bitrates(Some(&config)).is_empty());
         assert!(default_bitrates(None).is_empty());
-        write(&config, "[default_bitrates]\nac4_2_0 = 256\n");
+        write(
+            &config,
+            "config_version = 2\n[defaults.bitrates]\nac4_2_0 = 256\n",
+        );
         assert_eq!(default_bitrates(Some(&config))["ac4_2_0"], 256);
     }
 

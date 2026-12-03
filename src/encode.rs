@@ -16,7 +16,7 @@ use std::io::Read;
 use std::ops::{Deref, DerefMut};
 use std::path::Path;
 use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
@@ -287,11 +287,6 @@ static DEE_ERROR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"ERROR: (.*)").expect("valid regex"));
 static DEE_WARNING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"WARNING: (.*)").expect("valid regex"));
-static ATMOS_FRAMES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"Found ([0-9]+) extractable frames").expect("valid regex"));
-static ATMOS_CHANNELS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"([0-9]+) bed channels? \+ ([0-9]+) objects?").expect("valid regex")
-});
 
 /// `HH:MM:SS.xx` to seconds.
 pub fn stamp_to_sec(stamp: &str) -> Option<f64> {
@@ -541,21 +536,6 @@ pub fn for_each_line<R: Read>(mut reader: R, mut f: impl FnMut(&str)) {
     }
 }
 
-/// Channels (bed channels plus objects) of the decode from a truehdd log line.
-pub fn parse_atmos_channels(line: &str) -> Option<usize> {
-    let c = ATMOS_CHANNELS.captures(line)?;
-    Some(c[1].parse::<usize>().ok()? + c[2].parse::<usize>().ok()?)
-}
-
-/// Samples per TrueHD frame at 48 kHz.
-const SAMPLES_PER_FRAME: f64 = 40.0;
-
-/// Frames of the stream from the log of truehdd (`Found 24000 extractable
-/// frames in ...`), which it counts before it decodes.
-pub fn parse_atmos_frames(line: &str) -> Option<u64> {
-    ATMOS_FRAMES.captures(line)?[1].parse().ok()
-}
-
 /// The message of an error in the (JSON) log of truehdd.
 fn truehdd_error(line: &str) -> Option<String> {
     let plain = crate::deewlog::strip_ansi(line);
@@ -566,6 +546,106 @@ fn truehdd_error(line: &str) -> Option<String> {
     let value: Value = serde_json::from_str(line).ok()?;
     let level = value.get("lvl")?.as_str()?;
     (level.eq_ignore_ascii_case("error")).then(|| value.get("msg")?.as_str().map(str::to_string))?
+}
+
+/// Progress (0 to 99) of a `progress` record of the JSON log of truehdd:
+/// the decoded `time` of the `length` of the input (seconds, -1 if unknown),
+/// else the `frames` of the `totalFrames` (`null` for a piped input). `None`
+/// when neither total is known.
+fn truehdd_progress(record: &Value, length: f64) -> Option<f64> {
+    if record.get("event").and_then(Value::as_str) != Some("progress") {
+        return None;
+    }
+    let fraction = if length > 0.0 {
+        record.get("time").and_then(Value::as_f64)? / length
+    } else {
+        let total = record.get("totalFrames").and_then(Value::as_f64)?;
+        if total <= 0.0 {
+            return None;
+        }
+        record.get("frames").and_then(Value::as_f64)? / total
+    };
+    Some((fraction * 100.0).clamp(0.0, 99.0))
+}
+
+/// The `WARN` records of the JSON log of truehdd, per `code`: how many and
+/// the first message. truehdd can log hundreds of identical ones.
+#[derive(Debug, Default, PartialEq)]
+struct TruehddWarnings {
+    /// (code, count, first message)
+    codes: Vec<(String, u64, String)>,
+}
+
+/// The codes of truehdd warnings that matter for the output, with what to
+/// tell the user (the damage codes are reported from the `--json` result,
+/// the conformance rule ids go to the log only).
+const SHOWN_WARNINGS: [(&str, &str); 5] = [
+    (
+        "bed_conform.metadata_after_probe",
+        "Atmos metadata arrived late in a part of the stream, that part keeps its unconformed bed",
+    ),
+    (
+        "bed_conform.bed_exceeds_decoded_channels",
+        "the Atmos metadata names a larger bed than was decoded in a part of the stream, that part keeps its decoded channels",
+    ),
+    (
+        "bed_conform.bed_differs_from_major_sync",
+        "the Atmos metadata names another bed than the stream header in a part of the stream, the audio follows the header",
+    ),
+    (
+        "bed_conform.declared_objects_without_metadata",
+        "the stream declares Atmos objects but no metadata arrived for a part of it",
+    ),
+    (
+        "input.trailing_bytes",
+        "the input ends with an incomplete frame, the last bytes were ignored",
+    ),
+];
+
+impl TruehddWarnings {
+    /// Count a record of the log if it is a warning with a code.
+    fn add(&mut self, record: &Value) {
+        let warn = record
+            .get("lvl")
+            .and_then(Value::as_str)
+            .is_some_and(|l| l.eq_ignore_ascii_case("warn") || l.eq_ignore_ascii_case("warning"));
+        let Some(code) = record.get("code").and_then(Value::as_str).filter(|_| warn) else {
+            return;
+        };
+        let message = record.get("msg").and_then(Value::as_str).unwrap_or("");
+        match self.codes.iter_mut().find(|(c, ..)| c == code) {
+            Some(entry) => entry.1 += 1,
+            None => self.codes.push((code.to_string(), 1, message.to_string())),
+        }
+    }
+
+    /// The warnings to show the user, once per code.
+    fn shown(&self) -> Vec<String> {
+        SHOWN_WARNINGS
+            .iter()
+            .filter_map(|(code, text)| {
+                let (_, count, _) = self.codes.iter().find(|(c, ..)| c == code)?;
+                let times = if *count > 1 {
+                    format!(" ({count} times)")
+                } else {
+                    String::new()
+                };
+                Some(format!("truehdd: {text}{times}."))
+            })
+            .collect()
+    }
+
+    /// `code ×count: first message` of every code, for the log.
+    fn summary(&self) -> Option<Stream> {
+        if self.codes.is_empty() {
+            return None;
+        }
+        let mut stream = Stream::new("truehdd warnings");
+        for (code, count, message) in &self.codes {
+            stream.push(&format!("{code} ×{count}: {message}"));
+        }
+        Some(stream)
+    }
 }
 
 /// What an exit code of truehdd says, when it printed no error message.
@@ -595,14 +675,6 @@ pub fn has_atmos_presentation(result: &str) -> bool {
         })
 }
 
-/// The Atmos output of truehdd was split into parts (the TrueHD stream
-/// changed its format).
-#[derive(Debug, PartialEq)]
-pub struct AtmosSplit {
-    /// Access unit (1/1200 s) of the earliest extra part, if it could be read.
-    pub unit: Option<u64>,
-}
-
 /// The last component of a path of either style.
 fn last_component(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
@@ -620,8 +692,8 @@ fn dir_of(path: &str) -> String {
     }
 }
 
-/// The paths listed by the presentations of the `--json` result of truehdd
-/// (only presentation `index` if given).
+/// The paths listed by the presentations (and their segments) of the
+/// `--json` result of truehdd (only presentation `index` if given).
 fn listed(result: &str, index: Option<i64>) -> Vec<String> {
     let Ok(value) = serde_json::from_str::<Value>(result) else {
         return Vec::new();
@@ -632,83 +704,131 @@ fn listed(result: &str, index: Option<i64>) -> Vec<String> {
         .into_iter()
         .flatten()
         .filter(|p| index.is_none() || p.get("index").and_then(Value::as_i64) == index)
+        .flat_map(|p| {
+            let segments = p
+                .get("segments")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten();
+            std::iter::once(p).chain(segments)
+        })
         .filter_map(|p| p.get("files").and_then(Value::as_array))
         .flatten()
         .filter_map(|f| f.as_str().map(str::to_string))
         .collect()
 }
 
-/// Whether truehdd split the Atmos presentation into parts: it lists files
-/// other than `base` (`<name>.atmos`) and its `.metadata` and `.audio`. The
-/// extra parts are named `<stem>_<access unit>.<extension>`.
-pub fn atmos_split(result: &str, base: &str) -> Option<AtmosSplit> {
-    let base = last_component(base).to_lowercase();
-    let stem = base.strip_suffix(".atmos").unwrap_or(&base);
-    let known = [
-        base.clone(),
-        format!("{base}.metadata"),
-        format!("{base}.audio"),
-    ];
-    let extra: Vec<String> = listed(result, Some(3))
-        .iter()
-        .map(|f| last_component(f).to_lowercase())
-        .filter(|name| !known.contains(name))
-        .collect();
-    if extra.is_empty() {
+/// Whether the stream changes its format: truehdd then writes a part for
+/// every change (`<name>_<access unit>.*`) and lists them as `segments` in
+/// its `--json` result. A split is more than one segment of the Atmos
+/// presentation, an Atmos presentation that starts after the beginning, or
+/// another presentation next to it. The error lists the parts.
+pub fn atmos_split(result: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(result).ok()?;
+    let presentations = value.get("presentations")?.as_array()?;
+    // (start, end, text) of every part, in seconds
+    let mut parts: Vec<(f64, f64, String)> = Vec::new();
+    let mut split = false;
+    for presentation in presentations {
+        let atmos = presentation.get("index").and_then(Value::as_i64) == Some(3);
+        let segments: Vec<&Value> = presentation
+            .get("segments")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .collect();
+        if !atmos
+            || segments.len() > 1
+            || segments
+                .first()
+                .is_some_and(|s| s.get("startFrame").and_then(Value::as_u64).unwrap_or(0) > 0)
+        {
+            split = true;
+        }
+        for segment in segments {
+            let start = segment
+                .get("startTime")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let samples = segment.get("samples").and_then(Value::as_f64);
+            let rate = segment.get("sampleRate").and_then(Value::as_f64);
+            let end = match (samples, rate) {
+                (Some(samples), Some(rate)) if rate > 0.0 => start + samples / rate,
+                _ => start,
+            };
+            parts.push((start, end, segment_text(segment)));
+        }
+    }
+    if !split {
         return None;
     }
-    let prefix = format!("{stem}_");
-    let unit = extra
+    parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let list: Vec<String> = parts
         .iter()
-        .filter_map(|name| {
-            let rest = name.strip_prefix(&prefix)?;
-            let (number, _) = rest.split_once('.')?;
-            if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
-                return None;
-            }
-            number.parse::<u64>().ok().filter(|n| *n > 0)
+        .map(|(start, end, text)| {
+            format!(
+                "{}-{} {text}",
+                clock(start.round() as u64),
+                clock(end.round() as u64)
+            )
         })
-        .min();
-    Some(AtmosSplit { unit })
+        .collect();
+    let list = if list.is_empty() {
+        String::new()
+    } else {
+        format!(": {}", list.join(", "))
+    };
+    Some(format!(
+        "the TrueHD stream changes its format{list}. deew stops instead of encoding only a part; check or re-rip the source."
+    ))
 }
 
-/// The error of a split Atmos output.
-pub fn split_message(split: &AtmosSplit) -> String {
-    let at = split.unit.map_or(String::new(), |unit| {
-        format!(" at {} (access unit {unit})", clock(unit / 1200))
-    });
-    format!(
-        "the TrueHD stream changes its format{at}, truehdd split the Atmos output into parts. deew stops instead of encoding only the first part; check or re-rip the source."
-    )
+/// What a segment of the `--json` result of truehdd is: `Atmos (10 bed
+/// channels + 15 objects)`, `5.1 (6 channels)`.
+fn segment_text(segment: &Value) -> String {
+    let number = |key: &str| segment.get(key).and_then(Value::as_u64);
+    let plural = |n: u64, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+    if segment.get("format").and_then(Value::as_str) == Some("damf") {
+        return match (number("bedChannels"), number("objects")) {
+            (Some(bed), Some(objects)) => format!(
+                "Atmos ({} + {})",
+                plural(bed, "bed channel"),
+                plural(objects, "object")
+            ),
+            _ => "Atmos".to_string(),
+        };
+    }
+    match number("channels") {
+        Some(channels) => {
+            let name = match channels {
+                1 => "mono",
+                2 => "stereo",
+                6 => "5.1",
+                8 => "7.1",
+                _ => "",
+            };
+            let count = plural(channels, "channel");
+            if name.is_empty() {
+                count
+            } else {
+                format!("{name} ({count})")
+            }
+        }
+        None => "audio".to_string(),
+    }
 }
 
 /// All files truehdd listed, but only those directly in `temp` (what is
 /// elsewhere is never removed).
 pub fn decoded_files(result: &str, temp: &str) -> Vec<String> {
     let temp = dir_of(&format!("{temp}/x"));
-    listed(result, None)
-        .into_iter()
-        .filter(|f| !last_component(f).is_empty() && dir_of(f) == temp)
-        .collect()
-}
-
-/// Progress (0 to 100) of the decode from the size of the `.atmos.audio`
-/// file: 24-bit samples of all channels. `frames` is what truehdd counted,
-/// `duration` (seconds, -1 if unknown) what ffprobe reported at 48 kHz.
-/// `None` as long as the total is not known.
-pub fn decode_percent(size: u64, frames: u64, duration: f64, channels: usize) -> Option<f64> {
-    let samples = if frames > 0 {
-        frames as f64 * SAMPLES_PER_FRAME
-    } else if duration > 0.0 {
-        duration * 48000.0
-    } else {
-        return None;
-    };
-    if channels == 0 {
-        return None;
+    let mut files: Vec<String> = Vec::new();
+    for file in listed(result, None) {
+        if !last_component(&file).is_empty() && dir_of(&file) == temp && !files.contains(&file) {
+            files.push(file);
+        }
     }
-    let expected = samples * channels as f64 * 3.0;
-    Some((size as f64 / expected * 100.0).clamp(0.0, 99.0))
+    files
 }
 
 /// Check the `--json` result of truehdd against the input: it has to have
@@ -1165,7 +1285,9 @@ fn finish_feeder(
     Ok(failure)
 }
 
-/// ffmpeg | truehdd: decodes the Atmos presentation of the input.
+/// ffmpeg | truehdd: decodes the Atmos presentation of the input. truehdd
+/// logs JSON on its stderr: progress records, the error that ends it, and
+/// warnings (see [`TruehddWarnings`]).
 fn run_decode(job: &Job, bar: &Bar, ui: &Ui, log: &mut StageLog) -> Result<(), String> {
     // ffmpeg copies the TrueHD track (of a container or a raw stream) into
     // the stdin of truehdd, which reads raw streams only.
@@ -1206,26 +1328,36 @@ fn run_decode(job: &Job, bar: &Bar, ui: &Ui, log: &mut StageLog) -> Result<(), S
         bar.indeterminate();
     }
 
-    let channels = Arc::new(AtomicUsize::new(0));
-    let frames = Arc::new(AtomicU64::new(0));
-    let errors = Arc::new(Mutex::new(Vec::<String>::new()));
+    // the latest progress (percent as f64 bits, NaN: unknown)
+    let progress = Arc::new(AtomicU64::new(f64::NAN.to_bits()));
+    let length = job.length;
     let truehdd_log = {
-        let (channels, frames, errors) = (channels.clone(), frames.clone(), errors.clone());
+        let progress = progress.clone();
         std::thread::spawn(move || {
             let mut stream = Stream::new("truehdd stderr");
+            let mut errors = Vec::<String>::new();
+            let mut warnings = TruehddWarnings::default();
             for_each_line(stderr, |line| {
+                let record = serde_json::from_str::<Value>(line.trim()).ok();
+                // progress records are not kept in the log
+                if let Some(record) = record
+                    .as_ref()
+                    .filter(|r| r.get("event").and_then(Value::as_str) == Some("progress"))
+                {
+                    if let Some(percent) = truehdd_progress(record, length) {
+                        progress.store(percent.to_bits(), Ordering::Relaxed);
+                    }
+                    return;
+                }
+                if let Some(record) = &record {
+                    warnings.add(record);
+                }
                 stream.push(line);
-                if let Some(count) = parse_atmos_channels(line) {
-                    channels.store(count, Ordering::SeqCst);
-                }
-                if let Some(count) = parse_atmos_frames(line) {
-                    frames.store(count, Ordering::SeqCst);
-                }
                 if let Some(message) = truehdd_error(line) {
-                    errors.lock().expect("errors").push(message);
+                    errors.push(message);
                 }
             });
-            stream
+            (stream, errors, warnings)
         })
     };
     let result = std::thread::spawn(move || {
@@ -1234,20 +1366,13 @@ fn run_decode(job: &Job, bar: &Bar, ui: &Ui, log: &mut StageLog) -> Result<(), S
         text
     });
 
-    // truehdd has no progress output when piped, the size of the decoded
-    // audio tells how far it is.
-    let audio = format!("{}.audio", job.intermediate);
+    // truehdd logs its progress, the thread above keeps the latest
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
             Ok(None) => {
-                let size = std::fs::metadata(&audio).map_or(0, |m| m.len());
-                if let Some(percent) = decode_percent(
-                    size,
-                    frames.load(Ordering::SeqCst),
-                    job.length,
-                    channels.load(Ordering::SeqCst),
-                ) {
+                let percent = f64::from_bits(progress.load(Ordering::Relaxed));
+                if !percent.is_nan() {
                     bar.percent(percent);
                 }
                 std::thread::sleep(Duration::from_millis(250));
@@ -1261,13 +1386,14 @@ fn run_decode(job: &Job, bar: &Bar, ui: &Ui, log: &mut StageLog) -> Result<(), S
             }
         }
     };
-    let truehdd_log = truehdd_log.join().unwrap_or_default();
+    let (truehdd_log, errors, warnings) = truehdd_log.join().unwrap_or_default();
     let result = result.join().unwrap_or_default();
     log.exit = status.code();
 
     // If truehdd gave up, ffmpeg would hang on the closed pipe.
     let ffmpeg_failure = finish_feeder(ffmpeg, ffmpeg_log, status.success(), job, log)?;
     log.streams.push(truehdd_log);
+    log.streams.extend(warnings.summary());
     let mut stdout_stream = Stream::new("truehdd stdout");
     stdout_stream.push(&result);
     log.streams.push(stdout_stream);
@@ -1278,7 +1404,6 @@ fn run_decode(job: &Job, bar: &Bar, ui: &Ui, log: &mut StageLog) -> Result<(), S
         return Err(message);
     }
     if !status.success() {
-        let errors = errors.lock().expect("errors");
         return Err(failure_message(
             "truehdd",
             status,
@@ -1291,20 +1416,18 @@ fn run_decode(job: &Job, bar: &Bar, ui: &Ui, log: &mut StageLog) -> Result<(), S
     if !has_atmos_presentation(&result) {
         return Err("the input has no Atmos presentation.".to_string());
     }
-    if let Some(split) = atmos_split(&result, &job.intermediate) {
-        return Err(split_message(&split));
+    if let Some(message) = atmos_split(&result) {
+        return Err(message);
     }
     check_decoded(&result, job.length)?;
     if !Path::new(&job.intermediate).exists() {
         return Err("truehdd failed: no .atmos file was written.".to_string());
     }
     if let Some(message) = decode_damage(&result, last_component(&job.input)) {
-        log.warnings.push(message.clone());
-        events::warning(&message);
-        ui.say(&format!(
-            "[bold yellow]WARNING:[/bold yellow] {}",
-            escape(&message)
-        ));
+        warn_job(&message, ui, log);
+    }
+    for message in warnings.shown() {
+        warn_job(&message, ui, log);
     }
     bar.percent(100.0);
     Ok(())
@@ -2161,8 +2284,6 @@ mod tests {
         LazyLock::force(&DEE_TRUE_PEAK);
         LazyLock::force(&DEE_ERROR);
         LazyLock::force(&DEE_WARNING);
-        LazyLock::force(&ATMOS_FRAMES);
-        LazyLock::force(&ATMOS_CHANNELS);
     }
 
     #[test]
@@ -2445,61 +2566,81 @@ mod tests {
         assert_eq!(got, ["\u{fffd}\u{fffd}ok"]);
     }
 
+    const SPLIT: &str = include_str!("fixtures/truehdd_result_split.json");
+    const ATMOS: &str = include_str!("fixtures/truehdd_result_atmos.json");
+
     #[test]
-    fn atmos_channels_from_the_log() {
-        let line = r#"{"lvl":"INFO","msg":"Creating audio file: /t/a.atmos.audio (1 bed channel + 11 objects)"}"#;
-        assert_eq!(parse_atmos_channels(line), Some(12));
+    fn split_atmos_output() {
         assert_eq!(
-            parse_atmos_channels("(10 bed channels + 1 object)"),
-            Some(11)
+            atmos_split(SPLIT).as_deref(),
+            Some(
+                "the TrueHD stream changes its format: 0:00-0:05 5.1 (6 channels), 0:05-0:25 Atmos (10 bed channels + 15 objects). deew stops instead of encoding only a part; check or re-rip the source."
+            )
         );
+        assert_eq!(atmos_split(ATMOS), None);
+        assert_eq!(atmos_split(""), None);
+        assert_eq!(atmos_split(r#"{"presentations":[]}"#), None);
+        // two segments of the Atmos presentation, an Atmos start after 0
+        let two = r#"{"presentations":[{"index":3,"segments":[{"startFrame":0,"startTime":0,"samples":48000,"sampleRate":48000,"format":"damf","bedChannels":1,"objects":1},{"startFrame":1200,"startTime":1,"samples":48000,"sampleRate":48000,"format":"damf","bedChannels":10,"objects":15}]}]}"#;
+        assert!(atmos_split(two).expect("split").contains("0:00-0:01 Atmos (1 bed channel + 1 object), 0:01-0:02 Atmos (10 bed channels + 15 objects)"));
+        let late = r#"{"presentations":[{"index":3,"segments":[{"startFrame":1200,"startTime":1,"samples":48000,"sampleRate":48000,"format":"damf"}]}]}"#;
+        assert!(atmos_split(late).is_some());
+    }
+
+    #[test]
+    fn decoded_files_of_a_split() {
+        let files = decoded_files(SPLIT, "/t");
+        assert_eq!(files.len(), 4, "{files:?}");
+        assert!(files.iter().any(|f| f.ends_with("a.caf")));
+        assert!(files.iter().any(|f| f.ends_with("a_6000.atmos.audio")));
+        assert!(decoded_files(ATMOS, "/t").len() == 3);
+    }
+
+    #[test]
+    fn progress_records() {
+        let file = r#"{"lvl":"INFO","msg":"Decoded","event":"progress","frames":12000,"samples":480000,"sampleRate":48000,"time":10,"totalFrames":24000}"#;
+        let piped = r#"{"lvl":"INFO","msg":"Decoded","event":"progress","frames":6000,"samples":240000,"sampleRate":48000,"time":5,"totalFrames":null}"#;
+        let rec = |l: &str| serde_json::from_str::<Value>(l).unwrap();
+        // the duration wins
+        assert_eq!(truehdd_progress(&rec(file), 40.0), Some(25.0));
+        assert_eq!(truehdd_progress(&rec(piped), 20.0), Some(25.0));
+        // else the frames
+        assert_eq!(truehdd_progress(&rec(file), -1.0), Some(50.0));
+        assert_eq!(truehdd_progress(&rec(piped), -1.0), None);
+        // never full before truehdd exits
+        assert_eq!(truehdd_progress(&rec(file), 5.0), Some(99.0));
         assert_eq!(
-            parse_atmos_channels("Decoding completed successfully"),
+            truehdd_progress(&rec(r#"{"lvl":"INFO","msg":"x"}"#), 5.0),
             None
         );
     }
 
     #[test]
-    fn split_atmos_output() {
-        let split = r#"{"presentations":[{"index":2,"format":"caf","channels":8,"files":["/t/c1_0.caf"]},{"index":3,"format":"damf","channels":16,"files":["/t/c1.atmos","/t/c1.atmos.metadata","/t/c1.atmos.audio","/t/c1_24000.caf","/t/c1_24000.atmos","/t/c1_24036.atmos.metadata"]}]}"#;
-        let found = atmos_split(split, "/t/c1.atmos").expect("split");
-        assert_eq!(found, AtmosSplit { unit: Some(24000) });
-        assert!(split_message(&found).contains("changes its format at 0:20 (access unit 24000)"));
-        assert!(!split_message(&AtmosSplit { unit: None }).contains(" at "));
-        let normal = r#"{"presentations":[{"index":3,"format":"damf","channels":16,"files":["/t/a.atmos","/t/a.atmos.metadata","/t/a.atmos.audio"]}]}"#;
-        assert_eq!(atmos_split(normal, "/t/a.atmos"), None);
-        // no presentation 3, or garbage
-        let other = r#"{"presentations":[{"index":2,"files":["/t/a.atmos","/t/x_5.caf"]}]}"#;
-        assert_eq!(atmos_split(other, "/t/a.atmos"), None);
-        assert_eq!(atmos_split("", "/t/a.atmos"), None);
-        // extra file without a readable access unit
-        let odd = r#"{"presentations":[{"index":3,"files":["/t/a.atmos","/t/other.caf"]}]}"#;
+    fn warnings_per_code() {
+        let mut w = TruehddWarnings::default();
+        let rule =
+            r#"{"lvl":"WARN","msg":"timing","code":"restart_header.invalid_hires_output_timing"}"#;
+        for _ in 0..120 {
+            w.add(&serde_json::from_str(rule).unwrap());
+        }
+        w.add(&serde_json::from_str(r#"{"lvl":"INFO","msg":"x","code":"sync.a"}"#).unwrap());
+        assert!(w.shown().is_empty());
+        let log = w.summary().expect("summary");
         assert_eq!(
-            atmos_split(odd, "/t/a.atmos"),
-            Some(AtmosSplit { unit: None })
+            log.lines,
+            ["restart_header.invalid_hires_output_timing ×120: timing"]
         );
-    }
-
-    #[test]
-    fn split_with_underscores_in_the_name() {
-        let split = r#"{"presentations":[{"index":3,"files":["/t/film_2024.atmos","/t/film_2024.atmos.metadata","/t/film_2024.atmos.audio","/t/film_2024_36000.atmos","/t/film_2024_48000.caf"]}]}"#;
+        let bed = r#"{"lvl":"WARN","msg":"late","code":"bed_conform.metadata_after_probe"}"#;
+        w.add(&serde_json::from_str(bed).unwrap());
         assert_eq!(
-            atmos_split(split, "/t/film_2024.atmos"),
-            Some(AtmosSplit { unit: Some(36000) })
+            w.shown(),
+            [
+                "truehdd: Atmos metadata arrived late in a part of the stream, that part keeps its unconformed bed."
+            ]
         );
-        let alone = r#"{"presentations":[{"index":3,"files":["/t/film_2024.atmos","/t/film_2024.atmos.metadata","/t/film_2024.atmos.audio"]}]}"#;
-        assert_eq!(atmos_split(alone, "/t/film_2024.atmos"), None);
-    }
-
-    #[test]
-    fn split_with_windows_paths() {
-        let split = r#"{"presentations":[{"index":3,"files":["C:\\t\\a.atmos","C:\\t\\a.atmos.metadata","C:\\t\\a.atmos.audio","C:\\t\\a_2400.atmos"]}]}"#;
-        assert_eq!(
-            atmos_split(split, "C:\\t/a.atmos"),
-            Some(AtmosSplit { unit: Some(2400) })
-        );
-        let files = decoded_files(split, "C:\\t");
-        assert_eq!(files.len(), 4);
+        w.add(&serde_json::from_str(bed).unwrap());
+        assert!(w.shown()[0].ends_with("unconformed bed (2 times)."));
+        assert_eq!(TruehddWarnings::default().summary(), None);
     }
 
     #[test]
@@ -2570,31 +2711,6 @@ mod tests {
         assert!(truehdd_exit_phrase(Some(6)).unwrap().contains("write"));
         assert_eq!(truehdd_exit_phrase(Some(1)), None);
         assert_eq!(truehdd_exit_phrase(None), None);
-    }
-
-    #[test]
-    fn decode_progress_from_the_file_size() {
-        // 20 s of 1 bed channel + 11 objects, 24 bit: 34.56 MB
-        let total = 34_560_000;
-        assert_eq!(decode_percent(total / 2, 0, 20.0, 12), Some(50.0));
-        assert_eq!(decode_percent(0, 0, 20.0, 12), Some(0.0));
-        // never full before truehdd exits
-        assert_eq!(decode_percent(total * 2, 0, 20.0, 12), Some(99.0));
-        // the frames truehdd counted win, a frame has 40 samples
-        assert_eq!(decode_percent(total / 4, 24000, -1.0, 12), Some(25.0));
-        assert_eq!(decode_percent(total / 4, 24000, 5.0, 12), Some(25.0));
-        assert_eq!(decode_percent(100, 0, -1.0, 12), None);
-        assert_eq!(decode_percent(100, 0, 20.0, 0), None);
-    }
-
-    #[test]
-    fn frames_from_the_log() {
-        let line = r#"{"lvl":"INFO","msg":"Found 24000 extractable frames in 0.221s (49.2 MB/s, 10892034 bytes)"}"#;
-        assert_eq!(parse_atmos_frames(line), Some(24000));
-        assert_eq!(
-            parse_atmos_frames("Counting frames for progress estimation"),
-            None
-        );
     }
 
     #[test]

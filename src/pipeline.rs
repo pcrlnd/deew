@@ -8,7 +8,7 @@ use crate::commands::{
     measure_atmos_args, measure_shim_args, pcm_input_format, pcm_rate, pipe_args,
     pipe_sample_count, print_command,
 };
-use crate::config::{Ac4ImsMode, Config, DdpAtmosMode, Paths, PipeMode, WarpMode};
+use crate::config::{Ac4ImsMode, Config, DdpAtmosMode, Paths, PipeMode, SummarySection, WarpMode};
 use crate::data::ErrorKind;
 use crate::deewlog::LogSpec;
 use crate::encode::{self, Decoder, Job, Options, Outcome};
@@ -36,6 +36,11 @@ use crate::{prompt, rprintln};
 use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// `-tp` (when not empty) or the config's `temp_path`.
+fn effective_temp_setting<'a>(option: Option<&'a str>, configured: &'a str) -> &'a str {
+    option.filter(|p| !p.is_empty()).unwrap_or(configured)
+}
 
 fn create_dir(path: &str) {
     if std::fs::create_dir_all(path).is_err() {
@@ -683,12 +688,12 @@ fn print_summary(
     if !summary::any_section(sections) {
         return;
     }
-    let latest = if sections.deew_info {
+    let latest = if sections.has(SummarySection::DeewInfo) {
         summary::latest_markup(env!("CARGO_PKG_VERSION"), summary::fetch_latest())
     } else {
         String::new()
     };
-    let delay = if sections.other {
+    let delay = if sections.has(SummarySection::Other) {
         summary::delay_summary(ctx.args.delay.as_deref(), files)
             .unwrap_or_else(|()| print_exit(ErrorKind::Delay, None))
     } else {
@@ -1550,7 +1555,10 @@ pub fn run(args: Args, config: Config, paths: Paths) {
     let cwd = std::env::current_dir().unwrap_or_default();
     let binaries = tools::require_binaries(&paths.exe_dir, &cwd);
 
-    let temp = tools::temp_path(&config.temp_path, &paths.exe_dir);
+    let temp = tools::temp_path(
+        effective_temp_setting(args.temp_path.as_deref(), &config.temp_path),
+        &paths.exe_dir,
+    );
     create_dir(&temp);
 
     let cpu = std::thread::available_parallelism().map_or(1, usize::from);
@@ -1875,6 +1883,27 @@ mod tests {
     }
 
     #[test]
+    fn temp_path_option_overrides_the_config() {
+        assert_eq!(effective_temp_setting(None, "cfg"), "cfg");
+        assert_eq!(effective_temp_setting(Some(""), "cfg"), "cfg");
+        assert_eq!(effective_temp_setting(Some("opt"), "cfg"), "opt");
+        assert_eq!(effective_temp_setting(Some("opt"), ""), "opt");
+        let exe = Path::new("/exe");
+        let cwd = std::env::current_dir().unwrap();
+        // a relative -tp is relative to the current directory, not to deew
+        let rel = tools::temp_path(effective_temp_setting(Some("work/t"), "cfg"), exe);
+        assert_eq!(
+            Path::new(&rel),
+            cwd.join("work").join("t").as_path(),
+            "{rel}"
+        );
+        assert_eq!(
+            tools::temp_path(effective_temp_setting(None, ""), exe),
+            tools::temp_path("", exe)
+        );
+    }
+
+    #[test]
     fn dee_temp_dir_is_per_process_and_job() {
         assert_eq!(dee_temp_dir("/t", 42, 3), join("/t", "dee-42-3"));
         assert_ne!(dee_temp_dir("/t", 42, 0), dee_temp_dir("/t", 43, 0));
@@ -1943,7 +1972,7 @@ mod tests {
         pipe: bool,
         profile: Option<Profile71>,
     ) -> Job {
-        let mut config: Config = toml::from_str(crate::config::CONFIG_TEMPLATE).unwrap();
+        let mut config = Config::parse(crate::config::CONFIG_TEMPLATE).unwrap();
         config.pipe = if pipe {
             PipeMode::Always
         } else {

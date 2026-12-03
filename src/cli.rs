@@ -59,6 +59,10 @@ pub struct Args {
     pub update_all: bool,
     pub config: bool,
     pub generate_config: bool,
+    /// `--migrate-config`: bring an old config.toml to the current layout
+    pub migrate_config: bool,
+    /// `-tp DIR` (raw): overrides the config's `temp_path` for one run
+    pub temp_path: Option<String>,
 }
 
 impl Default for Args {
@@ -101,6 +105,8 @@ impl Default for Args {
             update_all: false,
             config: false,
             generate_config: false,
+            migrate_config: false,
+            temp_path: None,
         }
     }
 }
@@ -151,6 +157,7 @@ const OPTIONS: &[(&str, &str, Kind)] = &[
     ("-dn", "--dialnorm", Kind::Int),
     ("-in", "--instances", Kind::Str),
     ("-p", "--pipe", Kind::Str),
+    ("-tp", "--temp-path", Kind::Str),
     ("-k", "--keeptemp", Kind::Flag),
     ("-kl", "--keep-log", Kind::Flag),
     ("-mo", "--measure-only", Kind::Flag),
@@ -162,6 +169,7 @@ const OPTIONS: &[(&str, &str, Kind)] = &[
     ("-gt", "--get-tools", Kind::Flag),
     ("-c", "--config", Kind::Flag),
     ("-gc", "--generate-config", Kind::Flag),
+    ("", "--migrate-config", Kind::Flag),
     // hidden: the probe of the inputs as JSON, for the GUI
     ("", "--probe-json", Kind::Flag),
 ];
@@ -306,6 +314,7 @@ fn set_flag(args: &mut Args, long: &str) {
         "--get-tools" => args.get_tools = true,
         "--config" => args.config = true,
         "--generate-config" => args.generate_config = true,
+        "--migrate-config" => args.migrate_config = true,
         "--probe-json" => args.probe_json = true,
         _ => unreachable!("not a flag: {long}"),
     }
@@ -333,6 +342,7 @@ fn set_str(args: &mut Args, long: &str, v: String) {
         "--drc" => args.drc = Some(v),
         "--instances" => args.instances = Some(v),
         "--pipe" => args.pipe = Some(v),
+        "--temp-path" => args.temp_path = Some(v),
         "--surround-phase-shift" => args.surround_phase_shift = Some(v),
         "--low-pass-filter" => args.low_pass_filter = Some(v),
         "--surround-3db-attenuation" => args.surround_3db_attenuation = Some(v),
@@ -560,6 +570,16 @@ mod tests {
         assert!(a.ddp_mode.is_none() && a.ddp_atmos_mode.is_none() && a.ac4_ims_mode.is_none());
         assert!(!a.list_bitrates && !a.long_argument && !a.no_prompt && !a.print_logos);
         assert!(!a.changelog && !a.get_tools && !a.config && !a.generate_config);
+        assert!(!a.migrate_config && a.temp_path.is_none());
+    }
+
+    #[test]
+    fn temp_path_and_config_options() {
+        assert_eq!(ok(&["-tp", "work/t"]).temp_path.as_deref(), Some("work/t"));
+        assert_eq!(ok(&["--temp-path=/x/y"]).temp_path.as_deref(), Some("/x/y"));
+        assert!(err(&["-tp"]).contains("expected one argument"));
+        assert!(err(&["-cd"]).contains("-cd"));
+        assert!(ok(&["--migrate-config"]).migrate_config);
     }
 
     #[test]

@@ -192,9 +192,8 @@ pub fn hash_output(hash: &str, color: bool) -> String {
         "[bold color(231)]{}[/bold color(231)]
 
 [bold cyan]Paste this into your config file like this:[/bold cyan]
-[bold color(81)]\\[deew_web][/bold color(81)]
-    [color(231)]user[/color(231)] [color(197)]=[/color(197)] [color(186)]'your username here'[/color(186)]
-    [color(231)]pass[/color(231)] [color(197)]=[/color(197)] [color(186)]'generated hash here'[/color(186)]",
+[bold color(81)]\\[gui_web.web_users][/bold color(81)]
+    [color(231)]your_username[/color(231)] [color(197)]=[/color(197)] [color(186)]'generated hash here'[/color(186)]",
         esc(hash)
     );
     render(&markup, color)
@@ -339,7 +338,7 @@ mod tests {
 
     #[test]
     fn plain_help_is_exact() {
-        let expected = "deew-web 1.2.0
+        let expected = "deew-web 1.3.0
 
 USAGE: deew-web [FLAGS]
 
@@ -354,7 +353,7 @@ FLAGS:
 
     #[test]
     fn plain_version() {
-        assert_eq!(version_text(false), "deew-web 1.2.0");
+        assert_eq!(version_text(false), "deew-web 1.3.0");
     }
 
     #[test]
@@ -394,9 +393,8 @@ FLAGS:
             "{HASH}
 
 Paste this into your config file like this:
-[deew_web]
-    user = 'your username here'
-    pass = 'generated hash here'"
+[gui_web.web_users]
+    your_username = 'generated hash here'"
         );
         assert_eq!(hash_output(HASH, false), expected);
     }
@@ -404,9 +402,9 @@ Paste this into your config file like this:
     #[test]
     fn colored_hash_output_has_toml_colors() {
         let colored = hash_output(HASH, true);
-        assert!(colored.contains("\x1b[1;38;5;81m[deew_web]"));
+        assert!(colored.contains("\x1b[1;38;5;81m[gui_web.web_users]"));
         assert!(colored.contains("\x1b[38;5;197m=\x1b[0m"));
-        assert!(colored.contains("\x1b[38;5;186m'your username here'"));
+        assert!(colored.contains("\x1b[38;5;186m'generated hash here'"));
         assert!(colored.starts_with("\x1b[0m\x1b[1;38;5;231m$argon2id"));
         assert_eq!(strip_ansi(&colored), hash_output(HASH, false));
     }

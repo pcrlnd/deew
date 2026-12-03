@@ -1,13 +1,28 @@
-//! The `[deew_web]` table of the deew config.
+//! The `[gui_web.web_users]` table of the deew config (layout v2). Configs
+//! without `config_version = 2` are read from the old `[deew_web]` table
+//! (`user` + `pass`), read-only fallback for when the CLI could not update them.
 
 use argon2::PasswordHash;
 use std::path::Path;
 
+/// The login users: (name, argon2 PHC hash), at least one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Credentials {
-    pub user: String,
-    /// Argon2 PHC string (validated).
-    pub hash: String,
+    pub users: Vec<(String, String)>,
+}
+
+impl Credentials {
+    /// Credentials of a single user (the hash is not validated).
+    pub fn single(user: &str, hash: &str) -> Credentials {
+        Credentials {
+            users: vec![(user.to_string(), hash.to_string())],
+        }
+    }
+
+    /// The user names, in file order.
+    pub fn names(&self) -> Vec<&str> {
+        self.users.iter().map(|(user, _)| user.as_str()).collect()
+    }
 }
 
 const HASH_HINT: &str = "generate one with `deew-web --hash-password`";
@@ -17,6 +32,48 @@ pub fn parse_credentials(text: &str) -> Result<Option<Credentials>, String> {
     let table: toml::Table = text
         .parse()
         .map_err(|e| format!("the config is not valid TOML: {e}"))?;
+    let v2 = table
+        .get("config_version")
+        .and_then(toml::Value::as_integer)
+        .is_some_and(|v| v >= 2);
+    if v2 {
+        parse_web_users(&table)
+    } else {
+        parse_v1(&table)
+    }
+}
+
+fn parse_web_users(table: &toml::Table) -> Result<Option<Credentials>, String> {
+    let Some(section) = table.get("gui_web") else {
+        return Ok(None);
+    };
+    let section = section
+        .as_table()
+        .ok_or("[gui_web] in the config must be a table")?;
+    let Some(users) = section.get("web_users") else {
+        return Ok(None);
+    };
+    let users = users
+        .as_table()
+        .ok_or("[gui_web.web_users] in the config must be a table")?;
+    let mut list = Vec::new();
+    for (name, value) in users {
+        if name.is_empty() {
+            return Err(format!(
+                "[gui_web.web_users] has a user with an empty name; use name = '<hash>' ({HASH_HINT})"
+            ));
+        }
+        let hash = value.as_str().ok_or_else(|| {
+            format!("[gui_web.web_users] {name} in the config must be a string (the argon2 hash)")
+        })?;
+        validate_hash(hash)?;
+        list.push((name.clone(), hash.to_string()));
+    }
+    Ok((!list.is_empty()).then_some(Credentials { users: list }))
+}
+
+/// The old `[deew_web]` user + pass.
+fn parse_v1(table: &toml::Table) -> Result<Option<Credentials>, String> {
     let Some(section) = table.get("deew_web") else {
         return Ok(None);
     };
@@ -42,7 +99,7 @@ pub fn parse_credentials(text: &str) -> Result<Option<Credentials>, String> {
         }
         (false, false) => {
             validate_hash(&pass)?;
-            Ok(Some(Credentials { user, hash: pass }))
+            Ok(Some(Credentials::single(&user, &pass)))
         }
     }
 }
@@ -50,12 +107,12 @@ pub fn parse_credentials(text: &str) -> Result<Option<Credentials>, String> {
 /// Checks that `hash` is an argon2 PHC string.
 pub fn validate_hash(hash: &str) -> Result<(), String> {
     let parsed = PasswordHash::new(hash).map_err(|_| {
-        format!("[deew_web] pass is not a valid argon2 hash (PHC string); {HASH_HINT}")
+        format!("[gui_web.web_users] a hash is not a valid argon2 hash (PHC string); {HASH_HINT}")
     })?;
     let algorithm = parsed.algorithm.as_str();
     if !matches!(algorithm, "argon2id" | "argon2i" | "argon2d") {
         return Err(format!(
-            "[deew_web] pass uses {algorithm}, only argon2 hashes are supported; {HASH_HINT}"
+            "[gui_web.web_users] a hash uses {algorithm}, only argon2 hashes are supported; {HASH_HINT}"
         ));
     }
     Ok(())
@@ -85,43 +142,81 @@ mod tests {
     #[test]
     fn no_table_or_empty_means_no_login() {
         assert_eq!(parse_credentials("").unwrap(), None);
-        assert_eq!(parse_credentials("[other]\nx = 1").unwrap(), None);
-        assert_eq!(parse_credentials("[deew_web]").unwrap(), None);
+        assert_eq!(parse_credentials("config_version = 2\n").unwrap(), None);
         assert_eq!(
-            parse_credentials("[deew_web]\nuser = ''\npass = ''").unwrap(),
+            parse_credentials("config_version = 2\n[other]\nx = 1").unwrap(),
+            None
+        );
+        assert_eq!(
+            parse_credentials("config_version = 2\n[gui_web]\ntheme = 'dark'").unwrap(),
+            None
+        );
+        assert_eq!(
+            parse_credentials("config_version = 2\n[gui_web.web_users]\n").unwrap(),
             None
         );
     }
 
     #[test]
-    fn both_set_and_valid() {
-        let h = hash("pw");
-        let text = format!("[deew_web]\nuser = 'bob'\npass = '{h}'\n");
+    fn several_users() {
+        let (a, b) = (hash("pw"), hash("other"));
+        let text = format!(
+            "config_version = 2\n[gui_web]\ntheme = 'dark'\n[gui_web.web_users]\nbob = '{a}'\n'al ice' = '{b}'\n"
+        );
         let creds = parse_credentials(&text).unwrap().unwrap();
-        assert_eq!(creds.user, "bob");
-        assert_eq!(creds.hash, h);
+        assert_eq!(creds.users.len(), 2);
+        assert!(creds.users.contains(&("bob".to_string(), a)));
+        assert!(creds.users.contains(&("al ice".to_string(), b)));
+        assert_eq!(creds.names().len(), 2);
     }
 
     #[test]
-    fn exactly_one_set_is_an_error() {
-        let h = hash("pw");
-        assert!(parse_credentials("[deew_web]\nuser = 'bob'").is_err());
-        assert!(parse_credentials(&format!("[deew_web]\npass = '{h}'")).is_err());
-    }
-
-    #[test]
-    fn invalid_hash_is_an_error_with_hint() {
-        let err = parse_credentials("[deew_web]\nuser='a'\npass='plaintext'").unwrap_err();
+    fn invalid_entries_are_errors() {
+        let t = |body: &str| {
+            parse_credentials(&format!("config_version = 2\n[gui_web.web_users]\n{body}"))
+        };
+        let err = t("a = 'plaintext'").unwrap_err();
+        assert!(
+            err.contains("--hash-password") && err.contains("[gui_web.web_users]"),
+            "{err}"
+        );
+        let err = t("a = '$2b$12$abc'").unwrap_err();
         assert!(err.contains("--hash-password"), "{err}");
-        let err = parse_credentials("[deew_web]\nuser='a'\npass='$2b$12$abc'").unwrap_err();
-        assert!(err.contains("--hash-password"), "{err}");
+        assert!(t("a = 5").is_err());
+        let err = t(&format!("'' = '{}'", hash("x"))).unwrap_err();
+        assert!(err.contains("empty name"), "{err}");
+        // one bad hash among good ones is still an error
+        assert!(t(&format!("a = '{}'\nb = 'x'", hash("x"))).is_err());
     }
 
     #[test]
     fn wrong_types_and_bad_toml() {
-        assert!(parse_credentials("[deew_web]\nuser = 5").is_err());
-        assert!(parse_credentials("deew_web = 5").is_err());
-        assert!(parse_credentials("[deew_web").is_err());
+        assert!(parse_credentials("config_version = 2\ngui_web = 5").is_err());
+        assert!(parse_credentials("config_version = 2\n[gui_web]\nweb_users = 5").is_err());
+        assert!(parse_credentials("[gui_web.web_users").is_err());
+    }
+
+    #[test]
+    fn old_layout_is_read_as_one_user() {
+        let h = hash("pw");
+        let text = format!("[deew_web]\nuser = 'bob'\npass = '{h}'\n");
+        assert_eq!(
+            parse_credentials(&text).unwrap().unwrap(),
+            Credentials::single("bob", &h)
+        );
+        assert_eq!(parse_credentials("[deew_web]").unwrap(), None);
+        assert_eq!(
+            parse_credentials("[deew_web]\nuser = ''\npass = ''").unwrap(),
+            None
+        );
+        assert!(parse_credentials("[deew_web]\nuser = 'bob'").is_err());
+        assert!(parse_credentials(&format!("[deew_web]\npass = '{h}'")).is_err());
+        assert!(parse_credentials("[deew_web]\nuser='a'\npass='plaintext'").is_err());
+        // a v2 config ignores a leftover [deew_web]
+        assert_eq!(
+            parse_credentials("config_version = 2\n[deew_web]\nuser = 'bob'").unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -140,11 +235,18 @@ mod tests {
         let path = dir.path().join("config.toml");
         std::fs::write(
             &path,
-            format!("[deew_web]\nuser='u'\npass='{}'\n", hash("x")),
+            format!(
+                "config_version = 2\n[gui_web.web_users]\nu = '{}'\n",
+                hash("x")
+            ),
         )
         .unwrap();
-        assert_eq!(load_credentials(Some(&path)).unwrap().unwrap().user, "u");
-        std::fs::write(&path, "[deew_web]\nuser='u'\n").unwrap();
-        assert!(load_credentials(Some(&path)).is_err());
+        assert_eq!(
+            load_credentials(Some(&path)).unwrap().unwrap().names(),
+            ["u"]
+        );
+        std::fs::write(&path, "config_version = 2\n[gui_web.web_users]\nu = 'x'\n").unwrap();
+        let err = load_credentials(Some(&path)).unwrap_err();
+        assert!(err.contains("config.toml"), "{err}");
     }
 }

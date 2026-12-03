@@ -1,12 +1,12 @@
-deew 5.7.4
+deew 5.8.0
 
 USAGE: deew [-h] [-fh] [-v] [-u [all]] [-i [INPUT ...]] [-ti INDEX]
             [-o DIRECTORY] [-oi] [-on NAME] [-ot TEMPLATE] [-f FORMAT]
             [--ddp-mode MODE] [--ddp-atmos-mode MODE] [--ac4-ims-mode MODE]
             [-b BITRATE] [-dm CHANNELS] [-dl] [-sps SWITCH] [-lpf SWITCH]
             [-s3a SWITCH] [-wm MODE] [-bc SWITCH] [-d DELAY] [-r DRC]
-            [-dn DIALNORM] [-in NUMBER] [-p MODE] [-k] [-kl] [-mo] [-lb] [-la]
-            [-np] [-pl] [-cl] [-c] [-gc] [-gt]
+            [-dn DIALNORM] [-in NUMBER] [-p MODE] [-tp DIRECTORY] [-k] [-kl]
+            [-mo] [-lb] [-la] [-np] [-pl] [-cl] [-c] [-gc] [-gt]
 
 FLAGS:
   -h, --help                show this help message.
@@ -29,7 +29,7 @@ FLAGS:
                             overrides -o and the output path of the config
   -on, --output-name NAME   name of the output file, one input file only
   -ot, --output-template TEMPLATE
-                            default: {stem}, config: output.template
+                            default: {stem}, config: defaults.output_template
                             name of each output file, placeholders:
                             {stem} (name without extension and delay tag)
                             {name}, {format}, {codec}, {channels}, {bitrate}
@@ -134,6 +134,11 @@ FLAGS:
                             default: run -c/--config
                             ffmpeg's audio goes into DEE without a temp .wav
                             only works for DD/DDP/AC4/AAC and -mo, config: pipe
+  -tp, --temp-path DIRECTORY
+                            default: config: defaults.temp_path, else temp next
+                            to deew
+                            temp directory of this run, a relative path is
+                            relative to the current directory
   -k, --keeptemp            keep temp files
   -kl, --keep-log           keep TrueHD's log and write a .deew-log.html report
                             for each output

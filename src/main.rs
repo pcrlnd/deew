@@ -2,6 +2,7 @@ mod awake;
 mod cli;
 mod commands;
 mod config;
+mod config_migrate;
 mod data;
 mod deewlog;
 mod encode;
@@ -83,6 +84,9 @@ fn main() {
 
     if args.config {
         config::show_config(&paths);
+    }
+    if args.migrate_config {
+        config::migrate_command(&paths);
     }
     if args.generate_config {
         config::generate_config_asking(&paths, args.no_prompt);

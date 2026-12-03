@@ -84,16 +84,28 @@ export function GetStarted({ platform }: { platform: Platform }) {
         aria-label="Platform"
         className="grid h-auto! w-full max-w-full grid-cols-2 gap-0.5 max-[239px]:grid-cols-1 sm:inline-flex sm:w-fit sm:gap-0"
       >
-        <TabsTrigger value="windows" className="h-8 px-3">
+        <TabsTrigger
+          value="windows"
+          className="platform-tab platform-tab-windows h-8 px-3"
+        >
           <WindowsIcon className="size-3.5" /> Windows
         </TabsTrigger>
-        <TabsTrigger value="linux" className="h-8 px-3">
+        <TabsTrigger
+          value="linux"
+          className="platform-tab platform-tab-linux h-8 px-3"
+        >
           <LinuxIcon className="size-4" /> Linux
         </TabsTrigger>
-        <TabsTrigger value="macos" className="h-8 px-3">
+        <TabsTrigger
+          value="macos"
+          className="platform-tab platform-tab-macos h-8 px-3"
+        >
           <AppleIcon className="size-4" /> macOS
         </TabsTrigger>
-        <TabsTrigger value="source" className="h-8 px-3">
+        <TabsTrigger
+          value="source"
+          className="platform-tab platform-tab-source h-8 px-3"
+        >
           <HammerIcon /> <span className="sm:hidden">Source</span>
           <span className="hidden sm:inline">Build from source</span>
         </TabsTrigger>
@@ -136,9 +148,9 @@ export function GetStarted({ platform }: { platform: Platform }) {
             <Badge variant="secondary">WIP</Badge>
           </div>
           <Note>
-            Run <Code>deew.exe -gt</Code> (<Code>--get-tools</Code>) to download ffmpeg,
-            ffprobe, truehdd, harletty and dee_shim next to deew. It downloads everything
-            except DEE.
+            Run <Code>deew.exe -gt</Code> (<Code>--get-tools</Code>) to download
+            ffmpeg, ffprobe, truehdd, harletty and dee_shim next to deew. It
+            downloads everything except DEE.
           </Note>
         </Panel>
       </TabsContent>
@@ -173,9 +185,9 @@ export function GetStarted({ platform }: { platform: Platform }) {
             Arch.
           </Note>
           <Note>
-            Run <Code>deew -gt</Code> (<Code>--get-tools</Code>) to download ffmpeg,
-            ffprobe, truehdd, harletty and dee_shim next to deew. It downloads everything
-            except DEE.
+            Run <Code>deew -gt</Code> (<Code>--get-tools</Code>) to download
+            ffmpeg, ffprobe, truehdd, harletty and dee_shim next to deew. It
+            downloads everything except DEE.
           </Note>
         </Panel>
       </TabsContent>
@@ -208,9 +220,9 @@ export function GetStarted({ platform }: { platform: Platform }) {
           />
           <Note>On Apple silicon the macOS DEE tools need Rosetta 2.</Note>
           <Note>
-            Run <Code>deew-macos -gt</Code> (<Code>--get-tools</Code>) to download ffmpeg,
-            ffprobe, truehdd, harletty and dee_shim next to deew. It downloads everything
-            except DEE.
+            Run <Code>deew-macos -gt</Code> (<Code>--get-tools</Code>) to
+            download ffmpeg, ffprobe, truehdd, harletty and dee_shim next to
+            deew. It downloads everything except DEE.
           </Note>
         </Panel>
       </TabsContent>

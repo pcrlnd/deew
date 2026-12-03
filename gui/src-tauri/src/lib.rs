@@ -225,7 +225,7 @@ async fn stop(runner: State<'_, Runner>) -> Result<(), String> {
     Ok(())
 }
 
-/// The `[default_bitrates]` of the config next to the CLI (key -> kbps).
+/// The `[defaults.bitrates]` of the config next to the CLI (key -> kbps).
 /// Empty when there is no CLI, config or table: nothing the UI has to show.
 #[tauri::command]
 async fn default_bitrates() -> std::collections::BTreeMap<String, i64> {
@@ -244,7 +244,7 @@ async fn probe_inputs(inputs: Vec<String>, track_index: String) -> Result<ProbeR
         .map_err(|e| format!("probing failed: {e}"))?
 }
 
-/// The `[gui]` settings of the config next to the CLI (defaults when missing).
+/// The `[gui_web]` settings of the config next to the CLI (defaults when missing).
 #[tauri::command]
 async fn gui_settings() -> SettingsView {
     tauri::async_runtime::spawn_blocking(cli::gui_settings)
@@ -252,7 +252,7 @@ async fn gui_settings() -> SettingsView {
         .unwrap_or_default()
 }
 
-/// Saves the `[gui]` settings into the config next to the CLI.
+/// Saves the `[gui_web]` settings into the config next to the CLI.
 #[tauri::command]
 async fn save_gui_settings(settings: GuiSettings) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || cli::save_gui_settings(&settings))
@@ -260,7 +260,7 @@ async fn save_gui_settings(settings: GuiSettings) -> Result<(), String> {
         .map_err(|e| format!("saving the settings failed: {e}"))?
 }
 
-/// Saves only `gui.theme` into the config next to the CLI.
+/// Saves only `gui_web.theme` into the config next to the CLI.
 #[tauri::command]
 async fn save_gui_theme(theme: ThemeMode) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || cli::save_gui_theme(theme))
@@ -347,6 +347,11 @@ pub fn run() {
             save_gui_theme
         ])
         .setup(|app| {
+            // An old-layout config is updated by the CLI before it is read.
+            if let Some(message) = cli::migrate_config().message() {
+                log::warn!("{message}");
+                eprintln!("{message}");
+            }
             match app.get_webview_window("main") {
                 Some(window) => {
                     let title = format!("deew-gui {}", app.package_info().version);

@@ -22,11 +22,11 @@ export const HELP = {
   instances:
     "Specifies how many encodes can run at the same time.\nExamples: 1, 4, 50%\n50% means 4 on a cpu with 8 threads. One DEE can use 2 threads so 50% can utilize all threads.\nThis option overrides the config's number. Default: 50% (see config).",
   ddpMode:
-    "Profile of 7.1 DDP, 5.1 and below are not affected.\nstandard: E-AC-3 only, 384-1792 kbps, uses dee_shim.\nbluray: AC-3 core + E-AC-3, 768-1664 kbps, also plays on AC-3 only devices.\nDefault: from the config's [default_modes] (see Utilities > Show config).",
+    "Profile of 7.1 DDP, 5.1 and below are not affected.\nstandard: E-AC-3 only, 384-1792 kbps, uses dee_shim.\nbluray: AC-3 core + E-AC-3, 768-1664 kbps, also plays on AC-3 only devices.\nDefault: from the config's [defaults] (ddp_mode, ddp_atmos_mode, ac4_ims_mode) (see Utilities > Show config).",
   ac4ImsMode:
-    "Profile of AC-4 IMS.\ngeneral: films/TV, music: no dialogue enhancement, DRC music_light.\nDefault: from the config's [default_modes] (see Utilities > Show config).",
+    "Profile of AC-4 IMS.\ngeneral: films/TV, music: no dialogue enhancement, DRC music_light.\nDefault: from the config's [defaults] (ddp_mode, ddp_atmos_mode, ac4_ims_mode) (see Utilities > Show config).",
   ddpAtmosMode:
-    "Profile of DDP Atmos.\nstreaming: 5.1 with Atmos, 384-1024 kbps, the format of streaming services, best device support.\nstandard: 7.1 with Atmos, E-AC-3 only, 768-2048 kbps.\nbluray: 7.1 with Atmos, AC-3 core + E-AC-3, 1152-1664 kbps.\nDefault: from the config's [default_modes] (see Utilities > Show config).",
+    "Profile of DDP Atmos.\nstreaming: 5.1 with Atmos, 384-1024 kbps, the format of streaming services, best device support.\nstandard: 7.1 with Atmos, E-AC-3 only, 768-2048 kbps.\nbluray: 7.1 with Atmos, AC-3 core + E-AC-3, 1152-1664 kbps.\nDefault: from the config's [defaults] (ddp_mode, ddp_atmos_mode, ac4_ims_mode) (see Utilities > Show config).",
   disableLfe:
     "Removes the LFE channel from a 5.1 or 7.1 input. DD and DDP output real 5.0 / 7.0 (7.0 DDP needs dee_shim); TrueHD and AC4 can't leave the LFE out, so it is kept silent. Not used for AAC (always stereo), Atmos or AC-4 IMS.",
   surroundPhaseShift:

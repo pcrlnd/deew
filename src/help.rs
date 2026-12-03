@@ -11,7 +11,7 @@ const RAW_HELP: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     r#"
 
-[yellow]USAGE[/yellow]: [bold cyan]deew[/bold cyan] [[green]-h[/green]] [[green]-fh[/green]] [[green]-v[/green]] [[green]-u[/green] [[bold color(231)]all[/bold color(231)]]] [[green]-i[/green] [[bold color(231)]INPUT[/bold color(231)] ...]] [[green]-ti[/green] [bold color(231)]INDEX[/bold color(231)]] [[green]-o[/green] [bold color(231)]DIRECTORY[/bold color(231)]] [[green]-oi[/green]] [[green]-on[/green] [bold color(231)]NAME[/bold color(231)]]<< [[green]-ot[/green] [bold color(231)]TEMPLATE[/bold color(231)]]>> [[green]-f[/green] [bold color(231)]FORMAT[/bold color(231)]]<< [[green]--ddp-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ddp-atmos-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ac4-ims-mode[/green] [bold color(231)]MODE[/bold color(231)]]>> [[green]-b[/green] [bold color(231)]BITRATE[/bold color(231)]] [[green]-dm[/green] [bold color(231)]CHANNELS[/bold color(231)]]<< [[green]-dl[/green]]>><< [[green]-sps[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-lpf[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-s3a[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-wm[/green] [bold color(231)]MODE[/bold color(231)]] [[green]-bc[/green] [bold color(231)]SWITCH[/bold color(231)]]>> [[green]-d[/green] [bold color(231)]DELAY[/bold color(231)]] [[green]-r[/green] [bold color(231)]DRC[/bold color(231)]] [[green]-dn[/green] [bold color(231)]DIALNORM[/bold color(231)]]<< [[green]-in[/green] [bold color(231)]NUMBER[/bold color(231)]]>><< [[green]-p[/green] [bold color(231)]MODE[/bold color(231)]]>> [[green]-k[/green]]<< [[green]-kl[/green]]>> [[green]-mo[/green]] [[green]-lb[/green]]<< [[green]-la[/green]]>> [[green]-np[/green]]<< [[green]-pl[/green]]>> [[green]-cl[/green]] [[green]-c[/green]] [[green]-gc[/green]] [[green]-gt[/green]]
+[yellow]USAGE[/yellow]: [bold cyan]deew[/bold cyan] [[green]-h[/green]] [[green]-fh[/green]] [[green]-v[/green]] [[green]-u[/green] [[bold color(231)]all[/bold color(231)]]] [[green]-i[/green] [[bold color(231)]INPUT[/bold color(231)] ...]] [[green]-ti[/green] [bold color(231)]INDEX[/bold color(231)]] [[green]-o[/green] [bold color(231)]DIRECTORY[/bold color(231)]] [[green]-oi[/green]] [[green]-on[/green] [bold color(231)]NAME[/bold color(231)]]<< [[green]-ot[/green] [bold color(231)]TEMPLATE[/bold color(231)]]>> [[green]-f[/green] [bold color(231)]FORMAT[/bold color(231)]]<< [[green]--ddp-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ddp-atmos-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ac4-ims-mode[/green] [bold color(231)]MODE[/bold color(231)]]>> [[green]-b[/green] [bold color(231)]BITRATE[/bold color(231)]] [[green]-dm[/green] [bold color(231)]CHANNELS[/bold color(231)]]<< [[green]-dl[/green]]>><< [[green]-sps[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-lpf[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-s3a[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-wm[/green] [bold color(231)]MODE[/bold color(231)]] [[green]-bc[/green] [bold color(231)]SWITCH[/bold color(231)]]>> [[green]-d[/green] [bold color(231)]DELAY[/bold color(231)]] [[green]-r[/green] [bold color(231)]DRC[/bold color(231)]] [[green]-dn[/green] [bold color(231)]DIALNORM[/bold color(231)]]<< [[green]-in[/green] [bold color(231)]NUMBER[/bold color(231)]]>><< [[green]-p[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]-tp[/green] [bold color(231)]DIRECTORY[/bold color(231)]]>> [[green]-k[/green]]<< [[green]-kl[/green]]>> [[green]-mo[/green]] [[green]-lb[/green]]<< [[green]-la[/green]]>> [[green]-np[/green]]<< [[green]-pl[/green]]>> [[green]-cl[/green]] [[green]-c[/green]] [[green]-gc[/green]] [[green]-gt[/green]]
 
 [yellow]FLAGS[/yellow]:
   [green]-h[/green], [green]--help[/green]                show this help message.
@@ -32,7 +32,7 @@ const RAW_HELP: &str = concat!(
                             overrides [bold color(231)]-o[/bold color(231)] and the output path of the config
   [green]-on[/green], [green]--output-name[/green] [bold color(231)]NAME[/bold color(231)]   name of the output file, one input file only
 ~  [green]-ot[/green], [green]--output-template[/green] [bold color(231)]TEMPLATE[/bold color(231)]
-~                            [underline magenta]default:[/underline magenta] [bold color(231)]{stem}[/bold color(231)], config: [bold color(231)]output.template[/bold color(231)]
+~                            [underline magenta]default:[/underline magenta] [bold color(231)]{stem}[/bold color(231)], config: [bold color(231)]defaults.output_template[/bold color(231)]
 ~                            name of each output file, placeholders:
 ~                            [bold color(231)]{stem}[/bold color(231)] (name without extension and delay tag)
 ~                            [bold color(231)]{name}[/bold color(231)], [bold color(231)]{format}[/bold color(231)], [bold color(231)]{codec}[/bold color(231)], [bold color(231)]{channels}[/bold color(231)], [bold color(231)]{bitrate}[/bold color(231)]
@@ -117,6 +117,9 @@ const RAW_HELP: &str = concat!(
 ~                            [underline magenta]default:[/underline magenta] run [green]-c[/green]/[green]--config[/green]
 ~                            ffmpeg's audio goes into DEE without a temp .wav
 ~                            only works for DD/DDP/AC4/AAC and [green]-mo[/green], config: [bold color(231)]pipe[/bold color(231)]
+~  [green]-tp[/green], [green]--temp-path[/green] [bold color(231)]DIRECTORY[/bold color(231)]
+~                            [underline magenta]default:[/underline magenta] config: [bold color(231)]defaults.temp_path[/bold color(231)], else [bold color(231)]temp[/bold color(231)] next to deew
+~                            temp directory of this run, a relative path is relative to the current directory
   [green]-k[/green], [green]--keeptemp[/green]            keep temp files
 ~  [green]-kl[/green], [green]--keep[/green][green]-log[/green]           keep TrueHD's log and write a .deew-log.html report for each output
   [green]-mo[/green], [green]--measure[/green][green]-only[/green]       only measures the loudness of the source with DEE, no encoding, -f and the encoding options are ignored, TrueHD Atmos sources and Atmos masters are measured as Atmos
@@ -454,7 +457,7 @@ mod tests {
         }
         // everything else is the same
         let rows = |t: &str| t.lines().filter(|l| l.starts_with("  -")).count();
-        assert_eq!(rows(&full), rows(&basic) + 15);
+        assert_eq!(rows(&full), rows(&basic) + 16);
     }
 
     #[test]

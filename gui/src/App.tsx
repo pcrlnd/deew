@@ -176,7 +176,7 @@ export function App({ onLogout }: { onLogout?: () => void }) {
   const savedOutputRef = useRef("")
   const outputTouchedRef = useRef(false)
   const outputRef = useRef("")
-  // The same for "Save next to input" (output.to_input), saved at once.
+  // The same for "Save next to input" (defaults.output_to_input), saved at once.
   const savedToInputRef = useRef(false)
   const toInputTouchedRef = useRef(false)
   const toInputRef = useRef(false)
@@ -187,7 +187,7 @@ export function App({ onLogout }: { onLogout?: () => void }) {
     ...PROGRAM_DEFAULT_MODES,
   })
   const [defaultOutput, setDefaultOutput] = useState("")
-  // The config's `[output] template`: `-ot` is only passed when it differs.
+  // The config's `defaults.output_template`: `-ot` is only passed when it differs.
   const [configTemplate, setConfigTemplate] = useState(DEFAULT_TEMPLATE)
   // Every run of this session, for the native view (like the terminal's).
   const [history, dispatchHistory] = useReducer(reduceHistory, EMPTY_HISTORY)
@@ -489,7 +489,7 @@ export function App({ onLogout }: { onLogout?: () => void }) {
   // Re-read after every job: the user may have just generated or edited it.
   const refreshDefaults = useCallback(() => {
     defaultBitrates().then(setDefaults).catch(console.warn)
-    // [default_modes] may have been edited too
+    // [defaults] modes may have been edited too
     guiSettings()
       .then((settings) => {
         const modes = parseDefaultModes(

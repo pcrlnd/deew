@@ -30,7 +30,7 @@ export function ConfirmConfigDialog({
           <DialogTitle>Generate a new config?</DialogTitle>
           <DialogDescription>
             This overwrites config.toml with the defaults. Your own changes are
-            lost, including the [gui] settings, the default bitrates and the
+            lost, including the [gui_web] settings, the default bitrates and the
             deew-web login.
           </DialogDescription>
         </DialogHeader>

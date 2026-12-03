@@ -376,11 +376,11 @@ interface OptionsFormProps {
   disabled: boolean
   probe: ProbeState
   bitrateInfo: BitrateInfo
-  /** `[default_bitrates]` of the config: key -> kbps. */
+  /** `[defaults.bitrates]` of the config: key -> kbps. */
   defaultBitrates: Record<string, number>
-  /** The config's `[default_modes]`. */
+  /** The config's `defaults.ddp_mode`, `ddp_atmos_mode`, `ac4_ims_mode`. */
   defaultModes: DefaultModes
-  /** The config's `surround_phase_shift`, `low_pass_filter`, `surround_3db_attenuation`. */
+  /** The config's `defaults.surround_phase_shift`, `low_pass_filter`, `surround_3db_attenuation`. */
   ddFilterDefaults: DdFilterDefaults
   /** The config's output template and whether `-on` can be used. */
   naming: OutputNaming

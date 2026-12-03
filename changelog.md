@@ -1,3 +1,19 @@
+# deew 5.8.0 - 2026.12.03.:
+- new config layout (`config_version = 2`, the file has short comments, the details are in [config.md](https://github.com/pcrlnd/deew/blob/main/config.md)):
+  - `[defaults]` holds everything an option can override for one run: `pipe`, `max_instances`, `temp_path`, the output (`output_path`, `output_to_input`, `output_template`), the modes (`ddp_mode`, `ddp_atmos_mode`, `ac4_ims_mode`), the filters and the truehdd options
+  - the bitrates are in `[defaults.bitrates]`, `summary_sections` is a list of the shown sections, printed in the order of the list, `[gui]` became `[gui_web]` and the `deew-web` login moved to `[gui_web.web_users]`
+  - an old config is converted the first time deew loads it: your values are kept, the old file is saved as `config_v1.toml`
+- new `-tp, --temp-path DIRECTORY` (listed in `-fh`): the temp folder of one run, overrides `temp_path`
+- the old logo 3 is the new logo 1 (the default), the old 1 and 2 became 2 and 3
+- truehdd 0.7.1 or newer is required (`-gt` downloads it):
+  - the progress of a TrueHD Atmos decode comes from truehdd's own progress reports, exact for sources in a container (mkv, m2ts, ...) too
+  - a stream that changes its format still stops the job, the error lists the parts (e.g. `0:00-0:20 Atmos (1 bed channel + 15 objects), 0:20-0:25 5.1 (6 channels)`)
+  - truehdd's warnings that affect the output (a part of the stream left with its unconformed bed, an incomplete last frame) are shown once each with a count, the others go to the log only
+
+# deew-gui/web 1.3.0 - 2026.12.03.:
+- reads and writes the new config layout (`[gui_web]`, the output folder in `[defaults]`); an old config is converted by the CLI at startup, if that fails the settings can't be saved until deew updates the config
+- `deew-web` takes several users: one `name = 'hash'` line each in `[gui_web.web_users]`
+
 # deew 5.7.4 - 2026.11.30.:
 - `-cl` only shows the changes of the CLI: the changelog lists the `deew-gui`/`deew-web` changes in their own sections now
 - `-u` shows what changed between the installed and the latest version of each component it updates (at most the 5 newest versions each) before asking to update

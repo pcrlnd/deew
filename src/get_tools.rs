@@ -1696,7 +1696,10 @@ mod tests {
         assert_eq!(macos_url_version(url).as_deref(), Some("9.0.2"));
         let relative = "/download/macos/arm64/1795207104_9.1/ffmpeg.zip";
         assert_eq!(macos_url_version(relative).as_deref(), Some("9.1"));
-        assert_eq!(redirect_version(307, Some(relative)).as_deref(), Some("9.1"));
+        assert_eq!(
+            redirect_version(307, Some(relative)).as_deref(),
+            Some("9.1")
+        );
         assert_eq!(redirect_version(307, Some(url)).as_deref(), Some("9.0.2"));
         assert_eq!(redirect_version(404, Some(relative)), None);
         assert_eq!(redirect_version(307, None), None);

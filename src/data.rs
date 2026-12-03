@@ -80,19 +80,6 @@ pub fn allowed_bitrates(key: &str) -> &'static [u32] {
 
 /// Banner logos (rich markup), selected with the config's `logo` (1-based).
 pub const LOGOS: &[&str] = &[
-    r#"┌─────────────────────────┐
-│ [blue]╺┳━━┓ ┏━━━╸ ┏━━━╸ ╻   ╻[/blue] │
-│ [blue] ┃  ┃ ┣━━╸  ┣━━╸  ┃ ╻ ┃[/blue] │
-│ [blue]╺┻━━┛ ┗━━━╸ ┗━━━╸ ┗━┻━┛[/blue] │
-│  [bold color(231)]Dolby Encoding Engine[/bold color(231)]  │
-│   [bold color(231)]Wrapper by pcroland[/bold color(231)]   │
-└─────────────────────────┘"#,
-    r#"[blue] ▄▄▄▄▄  ▄▄▄▄▄ ▄▄▄▄▄ ▄▄  ▄▄  ▄▄
- ██  ██ ██▄▄  ██▄▄  ██  ██  ██
- ██  ██ ██    ██    ██  ██  ██
- ▀▀▀▀▀  ▀▀▀▀▀ ▀▀▀▀▀  ▀▀▀▀▀▀▀▀[/blue]
- [bold color(231)]Dolby Encoding Engine Wrapper[/bold color(231)]
-"#,
     r#"                 [color(231)]■           [/][color(159)]▄       [/][color(229)]▄▄▄▄▄             [/][color(231)]■[/]
               [color(213)]▀     ▄            [/][color(227)]▄[/][color(228) on color(227)]▀▀▀▀▀▀▀▀▀▀[/][color(227)]▄▄            [/][color(213)]▄[/]
  [color(159)]■         [/][color(231)]███                 [/][color(220)]▄[/][color(226) on color(220)]▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀[/][color(220)]▄[/]
@@ -109,6 +96,19 @@ pub const LOGOS: &[&str] = &[
 [color(97)]■ [/][color(61)]▀▀▀     ▀▀▀  ▀▀▀▀▀   ▀▀▀  ▀ ▀▀▀▀▀▀▀▀▀  ▀▀▀   ▀▀▀   ▀ ▀[/]
       [color(55)]░ ░ ░ ░ ░     ░ ░ ░ ░     ░ ░ ░ ░     ░           ░  [/][color(97)]■[/]
  [color(252)]D O L B Y   E N C O D I N G   E N G I N E   W R A P P E R[/]"#,
+    r#"┌─────────────────────────┐
+│ [blue]╺┳━━┓ ┏━━━╸ ┏━━━╸ ╻   ╻[/blue] │
+│ [blue] ┃  ┃ ┣━━╸  ┣━━╸  ┃ ╻ ┃[/blue] │
+│ [blue]╺┻━━┛ ┗━━━╸ ┗━━━╸ ┗━┻━┛[/blue] │
+│  [bold color(231)]Dolby Encoding Engine[/bold color(231)]  │
+│   [bold color(231)]Wrapper by pcroland[/bold color(231)]   │
+└─────────────────────────┘"#,
+    r#"[blue] ▄▄▄▄▄  ▄▄▄▄▄ ▄▄▄▄▄ ▄▄  ▄▄  ▄▄
+ ██  ██ ██▄▄  ██▄▄  ██  ██  ██
+ ██  ██ ██    ██    ██  ██  ██
+ ▀▀▀▀▀  ▀▀▀▀▀ ▀▀▀▀▀  ▀▀▀▀▀▀▀▀[/blue]
+ [bold color(231)]Dolby Encoding Engine Wrapper[/bold color(231)]
+"#,
 ];
 
 /// Error messages; `🤠` is the placeholder for the inserted value.
@@ -252,10 +252,10 @@ impl ErrorKind {
                 "can't read the version of dee_shim, deew needs 0.5.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::TruehddOld => {
-                "truehdd [bold yellow]🤠[/bold yellow] is too old, deew needs 0.6.3 or newer: update it with [bold yellow]-gt[/bold yellow]"
+                "truehdd [bold yellow]🤠[/bold yellow] is too old, deew needs 0.7.1 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::TruehddVersion => {
-                "can't read the version of truehdd, deew needs 0.6.3 or newer: update it with [bold yellow]-gt[/bold yellow]"
+                "can't read the version of truehdd, deew needs 0.7.1 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::HarlettyMissing => {
                 "[bold yellow]harletty[/bold yellow] is required for DTS:X and Auro-3D sources of the Atmos formats and AC-4 IMS (to read and decode them), put harletty next to deew or in your PATH, or get it with [bold yellow]-gt[/bold yellow] (https://github.com/harletty/harletty-bridge)"
@@ -388,10 +388,10 @@ mod tests {
     #[test]
     fn logos() {
         assert_eq!(LOGOS.len(), 3);
-        for l in &LOGOS[..2] {
+        assert!(LOGOS[0].contains("E N G I N E   W R A P P E R"));
+        for l in &LOGOS[1..] {
             assert!(l.contains("Dolby Encoding Engine") && l.contains("Wrapper"));
         }
-        assert!(LOGOS[2].contains("E N G I N E   W R A P P E R"));
     }
 
     #[test]

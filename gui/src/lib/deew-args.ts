@@ -19,7 +19,7 @@ export type Format = (typeof FORMATS)[number]
 
 /**
  * The format as it is spelled in the bitrate tables and in the config's
- * `[default_bitrates]` keys: underscores (`ddp_atmos`), unlike the `-f` value.
+ * `[defaults.bitrates]` keys: underscores (`ddp_atmos`), unlike the `-f` value.
  */
 export function tomlKey(format: Format): string {
   return format.replaceAll("-", "_")
@@ -121,13 +121,13 @@ export type DdpAtmosMode = (typeof DDP_ATMOS_MODES)[number]
 
 /**
  * A mode select value: `DEFAULT_MODE` is the mode of the config's
- * `[default_modes]` (nothing is passed to the CLI), or an explicit mode.
+ * `defaults.*_mode` (nothing is passed to the CLI), or an explicit mode.
  */
 export const DEFAULT_MODE = "default"
 export type DdpModeChoice = typeof DEFAULT_MODE | DdpMode
 export type DdpAtmosModeChoice = typeof DEFAULT_MODE | DdpAtmosMode
 
-/** The config's `[default_modes]` (program defaults when unknown). */
+/** The config's `defaults.*_mode` keys (program defaults when unknown). */
 export interface DefaultModes {
   ddp: DdpMode
   ddpAtmos: DdpAtmosMode
@@ -1115,7 +1115,7 @@ export function buildArgs(
   layout: {
     ddp71?: boolean
     channels?: number | null
-    /** The config's `[default_modes]`; a mode equal to it is not passed. */
+    /** The config's `defaults.*_mode` keys; a mode equal to it is not passed. */
     defaultModes?: DefaultModes
     /** The config's on/off values; a toggle equal to it is not passed. */
     ddFilterDefaults?: DdFilterDefaults

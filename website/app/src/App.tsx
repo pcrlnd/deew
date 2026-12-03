@@ -1,3 +1,4 @@
+import { AnchorHeading } from "@/components/anchor-heading"
 import { CircleCheckIcon, DownloadIcon, ExternalLinkIcon } from "lucide-react"
 
 import {
@@ -133,9 +134,15 @@ export default function App() {
           aria-labelledby="features-h"
           className="py-12 sm:py-16"
         >
-          <h2 id="features-h" className="text-2xl font-semibold tracking-tight">
+          <AnchorHeading
+            as="h2"
+            id="features-h"
+            target="features"
+            label="Features"
+            className="text-2xl font-semibold tracking-tight"
+          >
             Features
-          </h2>
+          </AnchorHeading>
           <p className="mt-2 text-muted-foreground">
             Everything deew does in the background so you don't have to fight
             DEE's command line tools.
@@ -182,12 +189,15 @@ export default function App() {
           aria-labelledby="get-started-h"
           className="py-12 sm:py-16"
         >
-          <h2
+          <AnchorHeading
+            as="h2"
             id="get-started-h"
+            target="get-started"
+            label="Get started"
             className="text-2xl font-semibold tracking-tight"
           >
             Get started
-          </h2>
+          </AnchorHeading>
           <p className="mt-2 mb-6 max-w-2xl text-muted-foreground">
             deew ships as standalone builds for{" "}
             <b className="text-foreground">Windows</b>,{" "}
@@ -200,7 +210,14 @@ export default function App() {
 
           <div className="mt-6 border bg-card text-card-foreground">
             <div className="border-b p-4 max-[239px]:p-2">
-              <h3 className="text-base font-semibold">Requirements</h3>
+              <AnchorHeading
+                as="h3"
+                id="requirements"
+                label="Requirements"
+                className="text-base font-semibold"
+              >
+                Requirements
+              </AnchorHeading>
               <p className="text-sm text-muted-foreground">
                 deew drives these tools, so they need to be installed.
               </p>
@@ -262,9 +279,15 @@ export default function App() {
           aria-labelledby="donate-h"
           className="py-12 sm:py-16"
         >
-          <h2 id="donate-h" className="text-2xl font-semibold tracking-tight">
+          <AnchorHeading
+            as="h2"
+            id="donate-h"
+            target="donate"
+            label="Donate"
+            className="text-2xl font-semibold tracking-tight"
+          >
             Donate
-          </h2>
+          </AnchorHeading>
           <p className="mt-2 mb-6 max-w-2xl text-muted-foreground">
             If you like deew, you can support the people behind it on Ko-fi or
             with Monero.

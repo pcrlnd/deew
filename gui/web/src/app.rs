@@ -242,24 +242,24 @@ async fn login(State(state): State<Shared>, body: Bytes) -> Result<Response, Api
         .map_err(|_| ApiError::internal("server shutting down"))?;
     let remember = body.remember.clone();
     let user = activity::clean(&body.user);
-    let ok = tokio::task::spawn_blocking(move || {
+    let matched = tokio::task::spawn_blocking(move || {
         auth::check_credentials(&creds, &body.user, &body.pass)
     })
     .await
     .map_err(|_| ApiError::internal("login check failed"))?;
     drop(permit);
-    if !ok {
+    let Some(name) = matched else {
         activity::log(&format!("login failed - {user}"));
         tokio::time::sleep(state.login_fail_delay).await;
         return Err(ApiError::new(
             StatusCode::UNAUTHORIZED,
             "wrong username or password",
         ));
-    }
+    };
     let (lifetime, max_age) = auth::remember_lifetime(remember.as_deref());
     let token = state
         .sessions
-        .create_with_lifetime(lifetime)
+        .create_with_lifetime(&name, lifetime)
         .map_err(ApiError::internal)?;
     let cookie = cookie_header(&auth::session_cookie(&token, max_age, cookies_secure()))?;
     activity::log(&format!("{user} logged in"));
@@ -270,10 +270,8 @@ async fn login(State(state): State<Shared>, body: Bytes) -> Result<Response, Api
 
 async fn logout(State(state): State<Shared>, headers: HeaderMap) -> Result<Response, ApiError> {
     if let Some(token) = session_token(&headers) {
-        if let Some(creds) = &state.auth
-            && state.sessions.is_valid(&token)
-        {
-            activity::log(&format!("{} logged out", activity::clean(&creds.user)));
+        if let Some(user) = state.sessions.user_of(&token) {
+            activity::log(&format!("{} logged out", activity::clean(&user)));
         }
         state.sessions.remove(&token);
     }

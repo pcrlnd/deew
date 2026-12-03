@@ -68,6 +68,10 @@ async fn shutdown_signal() {
 
 async fn run(args: Options) -> Result<(), String> {
     let config_path = config_location();
+    let migration = match &config_path {
+        Some(path) => cli::migrate_config_at(path),
+        None => cli::Migration::NotNeeded,
+    };
     let credentials = config::load_credentials(config_path.as_deref())?;
     let cli_path = cli::sidecar_path();
 
@@ -114,10 +118,24 @@ async fn run(args: Options) -> Result<(), String> {
         )),
         None => cmdline::out("[bold cyan]config:[/bold cyan] none"),
     }
+    match &migration {
+        cli::Migration::NotNeeded => {}
+        cli::Migration::Done(_) => cmdline::out(&format!(
+            "[bold cyan]config migration:[/bold cyan] {}",
+            esc(&migration.message().unwrap_or_default())
+        )),
+        cli::Migration::Failed(_) => warning(&migration.message().unwrap_or_default()),
+    }
     match &credentials {
         Some(c) => cmdline::out(&format!(
-            "[bold cyan]login required:[/bold cyan] [green]yes[/green] (user '{}')",
-            esc(&c.user)
+            "[bold cyan]login required:[/bold cyan] [green]yes[/green] ({} {})",
+            if c.users.len() == 1 { "user" } else { "users" },
+            esc(&c
+                .names()
+                .iter()
+                .map(|n| format!("'{n}'"))
+                .collect::<Vec<_>>()
+                .join(", "))
         )),
         None => cmdline::out("[bold cyan]login required:[/bold cyan] [yellow]no[/yellow]"),
     }

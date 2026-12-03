@@ -133,6 +133,92 @@ pub fn config_path() -> Option<PathBuf> {
     crate::probe::config_path(cli_dir.as_deref())
 }
 
+/// What the startup migration of an old-layout config did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Migration {
+    /// No config file, or it already has `config_version = 2`.
+    NotNeeded,
+    /// `deew --migrate-config` succeeded; its message.
+    Done(String),
+    /// The CLI is missing or failed; the old layout is read-only then.
+    Failed(String),
+}
+
+impl Migration {
+    /// A line for the startup log, `None` when nothing was needed.
+    pub fn message(&self) -> Option<String> {
+        match self {
+            Migration::NotNeeded => None,
+            Migration::Done(m) => Some(format!("config.toml migrated to the new layout: {m}")),
+            Migration::Failed(m) => Some(format!(
+                "config.toml could not be migrated to the new layout ({m}); reading the old layout, settings cannot be saved until deew updates it"
+            )),
+        }
+    }
+}
+
+/// Runs `cli --migrate-config` when `config` exists and has no
+/// `config_version = 2`. `cli` is the deew CLI (the one that owns `config`).
+pub fn migrate_config_with(cli: Result<&Path, &str>, config: &Path) -> Migration {
+    let Ok(text) = std::fs::read_to_string(config) else {
+        return Migration::NotNeeded;
+    };
+    if crate::settings::is_v2(&text) {
+        return Migration::NotNeeded;
+    }
+    let program = match cli {
+        Ok(program) => program,
+        Err(e) => return Migration::Failed(format!("no deew CLI: {e}")),
+    };
+    let mut command = std::process::Command::new(program);
+    command
+        .arg("--migrate-config")
+        .env("NO_COLOR", "1")
+        .stdin(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    match command.output() {
+        Err(e) => Migration::Failed(format!("failed to run the deew CLI: {e}")),
+        Ok(output) if output.status.success() => {
+            let out = String::from_utf8_lossy(&output.stdout);
+            let line = out.lines().map(str::trim).find(|l| !l.is_empty());
+            Migration::Done(line.unwrap_or("updated").to_string())
+        }
+        Ok(output) => {
+            let first = |bytes: &[u8]| {
+                String::from_utf8_lossy(bytes)
+                    .lines()
+                    .map(str::trim)
+                    .find(|l| !l.is_empty())
+                    .map(|l| l.strip_prefix("ERROR: ").unwrap_or(l).to_string())
+            };
+            let line = first(&output.stderr).or_else(|| first(&output.stdout));
+            Migration::Failed(match line {
+                Some(line) => line,
+                None => format!("deew --migrate-config exited with {}", output.status),
+            })
+        }
+    }
+}
+
+/// Migrates the config next to the CLI (see [`migrate_config_with`]).
+pub fn migrate_config() -> Migration {
+    match config_path() {
+        Some(config) => migrate_config_at(&config),
+        None => Migration::NotNeeded,
+    }
+}
+
+/// Migrates the given config file with the CLI of this app.
+pub fn migrate_config_at(config: &Path) -> Migration {
+    let cli = sidecar_path();
+    migrate_config_with(cli.as_deref().map_err(String::as_str), config)
+}
+
 /// Parses the output of `deew -v` (`deew X.Y.Z`, or `deew     X.Y.Z  /path`)
 /// into the version.
 pub fn parse_cli_version(stdout: &str) -> Option<String> {
@@ -169,7 +255,7 @@ pub fn cli_version() -> Result<String, String> {
         .ok_or_else(|| "unexpected output of `deew -v`".to_string())
 }
 
-/// The `[default_bitrates]` of the config next to the CLI (key -> kbps).
+/// The `[defaults.bitrates]` of the config next to the CLI (key -> kbps).
 /// Empty when there is no CLI, config or table: nothing the UI has to show.
 pub fn default_bitrates() -> std::collections::BTreeMap<String, i64> {
     crate::probe::default_bitrates(config_path().as_deref())
@@ -186,7 +272,7 @@ pub fn save_gui_settings(settings: &GuiSettings) -> Result<(), String> {
     crate::settings::save(config_path().as_deref(), settings)
 }
 
-/// Saves only `gui.theme` into the config next to the CLI.
+/// Saves only `gui_web.theme` into the config next to the CLI.
 pub fn save_gui_theme(theme: crate::settings::ThemeMode) -> Result<(), String> {
     crate::settings::save_theme(config_path().as_deref(), theme)
 }
@@ -433,5 +519,77 @@ mod tests {
                 "the deew CLI was not found in {d}. Looked for:\n  {d}/deew\n  {d}/deew-macos\n  {d}/deew-linux\n  {d}/deew_linux\nUse Utilities \u{2192} Update and install all to download it."
             )
         );
+    }
+
+    #[cfg(unix)]
+    fn fake_cli(dir: &Path, body: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("deew");
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[test]
+    fn migration_is_skipped_without_need() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.toml");
+        // no file
+        assert_eq!(migrate_config_with(Err("x"), &config), Migration::NotNeeded);
+        // already v2: the CLI is not even looked up
+        std::fs::write(&config, "config_version = 2\n").unwrap();
+        assert_eq!(migrate_config_with(Err("x"), &config), Migration::NotNeeded);
+        assert_eq!(Migration::NotNeeded.message(), None);
+    }
+
+    #[test]
+    fn migration_failure_reads_the_error_from_stdout() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.toml");
+        std::fs::write(&config, "[gui]\n").unwrap();
+        let cli = fake_cli(
+            dir.path(),
+            "echo 'ERROR: failed to parse x: TOML parse error at line 1'; echo 'more'; exit 1",
+        );
+        assert_eq!(
+            migrate_config_with(Ok(&cli), &config),
+            Migration::Failed("failed to parse x: TOML parse error at line 1".into())
+        );
+    }
+
+    #[test]
+    fn migration_without_a_cli_fails_softly() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.toml");
+        std::fs::write(&config, "[gui]\n").unwrap();
+        let result = migrate_config_with(Err("not found"), &config);
+        assert!(matches!(&result, Migration::Failed(m) if m.contains("not found")));
+        assert!(result.message().unwrap().contains("old layout"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn migration_runs_the_cli() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.toml");
+        std::fs::write(&config, "[gui]\n").unwrap();
+        let ok = fake_cli(
+            dir.path(),
+            "[ \"$1\" = --migrate-config ] || exit 9\necho 'config.toml updated'",
+        );
+        assert_eq!(
+            migrate_config_with(Ok(&ok), &config),
+            Migration::Done("config.toml updated".into())
+        );
+        let bad = fake_cli(dir.path(), "echo 'cannot write' >&2\nexit 1");
+        assert_eq!(
+            migrate_config_with(Ok(&bad), &config),
+            Migration::Failed("cannot write".into())
+        );
+        let silent = fake_cli(dir.path(), "exit 3");
+        assert!(matches!(
+            migrate_config_with(Ok(&silent), &config),
+            Migration::Failed(m) if m.contains("exited")
+        ));
     }
 }

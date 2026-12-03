@@ -311,11 +311,11 @@ export interface LoadedGuiSettings extends GuiSettings {
   translocated: boolean
   /** The folder deew runs in (the home folder), empty when unknown. */
   defaultOutput: string
-  /** `default_modes.ddp` of the config. */
+  /** `defaults.ddp_mode` of the config. */
   defaultDdpMode: string
-  /** `default_modes.ddp_atmos` of the config. */
+  /** `defaults.ddp_atmos_mode` of the config. */
   defaultDdpAtmosMode: string
-  /** `default_modes.ac4_ims` of the config. */
+  /** `defaults.ac4_ims_mode` of the config. */
   defaultAc4ImsMode: string
   /** `surround_phase_shift` of the config (true when missing). */
   surroundPhaseShift: boolean
@@ -331,7 +331,7 @@ export interface LoadedGuiSettings extends GuiSettings {
   outputTemplate: string
 }
 
-/** The GUI settings of the config (`gui.progress`, `output.*`, `default_modes`). */
+/** The GUI settings of the config (`gui_web.progress`, `defaults.output_*`, `defaults.*_mode`). */
 export const guiSettings = (): Promise<LoadedGuiSettings> =>
   inWeb() ? requestJson("/api/settings") : invoke("gui_settings")
 

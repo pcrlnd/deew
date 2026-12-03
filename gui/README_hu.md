@@ -61,14 +61,15 @@ Opciók: `--host <addr>` és `--port <n>` (alapértelmezés: `127.0.0.1:8765`).
 A bejelentkezés opcionális. Ha kötelezővé akarod tenni, add hozzá a CLI configjához:
 
 ```toml
-[deew_web]
-    user = 'me'
-    pass = '$argon2id$...'
+[gui_web.web_users]
+    me = '$argon2id$...'
+    anna = '$argon2id$...'
 ```
 
 a hasht pedig a `deew-web --hash-password` paranccsal készítsd el (kétszer kéri a
-jelszót, és kiírja a bemásolandó sort). A usert és a passt együtt kell beállítani; ha
-mindkettő üres, nincs bejelentkezés.
+jelszót, és kiírja a bemásolandó sort). Minden sor `név = 'hash'` alakú, tetszőleges
+számú felhasználó adható hozzá, és mindegyik a saját jelszavával lép be; ha a
+`[gui_web.web_users]` üres vagy hiányzik, nincs bejelentkezés.
 
 Biztonsági megjegyzések:
 
@@ -100,9 +101,8 @@ választás a CLI configjába kerül (a `deew-web`-nél is), egy saját szakaszb
 szerkeszthető:
 
 ```toml
-[gui]
+[gui_web]
     progress = 'cli' # vagy 'native'
-    output = '' # kimeneti mappa (-o), üres: a home mappa
     scaling = '100%' # a deew-gui ablak nagyítása, '80%' - '150%'
     use_system_font = false # true: a rendszer betűtípusa az IBM Plex Sans helyett
 ```
@@ -115,9 +115,9 @@ mellékelt IBM Plex Sans helyett az operációs rendszer betűtípusát használ
 (`deew-gui` és `deew-web` esetén is; a terminál megtartja a fix szélességű
 betűtípusát). A GUI ezt a két kulcsot soha nem módosítja, kézzel szerkeszd őket.
 
-A Kimeneti mappa mező értéke is ide kerül (`output`), és induláskor betöltődik.
+A Kimeneti mappa mező értéke is ide kerül (`defaults.output_path`), és induláskor betöltődik.
 
-A kapcsoló csak létező `config.toml`-t módosít (futtasd egyszer a deew-t, hogy létrejöjjön),
+A kapcsoló csak létező `config.toml`-t módosít ([formátum](../config_hu.md); futtasd egyszer a deew-t, hogy létrejöjjön),
 különben "Setting not saved" üzenetet ír. A GUI mód a CLI által írt eseményeket olvassa,
 amikor a `DEEW_EVENTS_FILE` be van állítva, ezért deew 5.0.0 vagy újabb kell hozzá (`deew-gui`/`deew-web` 0.5.0 és újabb).
 A `deew-gui` és a `deew-web` is a mellettük lévő `deew` binárist futtatja; régebbinél
@@ -141,7 +141,7 @@ kimenetét, a Stop pedig leállítja a futót.
   közben mindkettő szürke, és amíg valamelyik fut, kódolás sem indítható. A
   háttérrendszerek ezt is kikényszerítik.
 - A Generate config mindig rákérdez: felülírja a `config.toml`-t az
-  alapértékekkel, beleértve a `[gui]` beállításokat, az alapértelmezett
+  alapértékekkel, beleértve a `[gui_web]` beállításokat, az alapértelmezett
   bitrate-eket és a `deew-web` bejelentkezést.
 - A háttérrendszerek csak ezeket a rögzített kapcsolókat fogadják el (`-h`, `-fh`,
   `-v`, `-cl`, `-lb`, `-pl`, `-c`, `-gc`, `-gt`), más argumentumot soha. A
@@ -157,11 +157,11 @@ DD/DDP/AC4/AAC esetén, a `-dn` csak DD/DDP/AC4 esetén érhető el, az Atmos
 formátumoknak (TrueHD Atmos input, truehdd-vel dekódolva) pedig nincs `-dm`-jük
 és `-mo`-juk. GUI kimenetben az Atmos formátumok egy extra dekódolási szakaszt
 mutatnak a truehdd-hez. Maguk az eszközök (DEE 6.7, truehdd, dee_shim) a CLI
-mellé vagy a PATH-ba kerülnek, lásd a [fő leírást](../README_hu.md).
+mellé vagy a PATH-ba kerülnek, lásd a [telepítési leírást](../install_build_hu.md#hol-keresi-deew-a-programokat).
 
 A „Surround phase shift” (`-sps`), „LFE low-pass filter” (`-lpf`) és „Surround
 3 dB attenuation” (`-s3a`) jelölőnégyzetek a config értékeit mutatják
-(`surround_phase_shift`, `low_pass_filter`, `surround_3db_attenuation`), és csak
+(`defaults.surround_phase_shift`, `defaults.low_pass_filter`, `defaults.surround_3db_attenuation`), és csak
 akkor kerül jelző a parancsba, ha az adott futásra megváltoztatod valamelyiket.
 A fázistolás DD/DDP/DDP Atmos esetén, az `-lpf` csak DD/DDP esetén, az `-s3a`
 DD/DDP/TrueHD esetén érhető el (TrueHD-nél a CLI előbb rákérdez, mert a kimenet
@@ -169,13 +169,13 @@ nem lesz azonos a forrással; a kérdés a prompt ablakban / terminálban jeleni
 meg); máshol szürkék.
 
 A „Warp mode” választó (`-wm`) és a „Bed conform” jelölőnégyzet (`-bc`) ugyanígy a
-config értékeit mutatja (`truehdd_warp_mode`, `truehdd_bed_conform`); DDP Atmos,
+config értékeit mutatja (`defaults.truehdd_warp_mode`, `defaults.truehdd_bed_conform`); DDP Atmos,
 TrueHD Atmos, AC-4 Atmos, AC-4 IMS és Measure only esetén érhetők el, máshol
 szürkék.
 
 Az „Output name” mező (`-on`) egyetlen input fájl kimenetét nevezi el (több fájlnál,
 a mappák kibontása után, szürke), az „Output template” mező (`-ot`) pedig az
-összesét; a config `[output] template` értékével indul, és csak akkor kerül a
+összesét; a config `defaults.output_template` értékével indul, és csak akkor kerül a
 parancsba, ha megváltoztatod. A név erősebb a sablonnál, Measure only esetén
 mindkettő szürke. A mezők alatt az első fájlok kimeneti neve látszik úgy, ahogy a
 deew elkészíti, a CLI-vel azonos szabályokkal.
