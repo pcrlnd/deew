@@ -631,7 +631,7 @@ export default function ToolChain() {
                       y="154"
                       textAnchor="middle"
                     >
-                      -mo / AC4 -dn · see Loudness
+                      -mo / AC4 -dn - see Loudness
                     </text>
                   </DiagramNode>
                 </a>
@@ -754,7 +754,7 @@ export default function ToolChain() {
                       y="500"
                       textAnchor="middle"
                     >
-                      DTS:X · Auro-3D
+                      DTS:X / Auro-3D
                     </text>
                   </DiagramNode>
                   <DiagramNode
@@ -1192,7 +1192,7 @@ export default function ToolChain() {
                     ffprobe
                   </AnchorHeading>
                   <span className="tag">
-                    external · every input but Atmos masters
+                    external - every input but Atmos masters
                   </span>
                   <p>
                     Runs once per input before anything else. Its JSON decides
@@ -1242,12 +1242,12 @@ export default function ToolChain() {
                   <AnchorHeading
                     as="h3"
                     id="ffmpeg-convert"
-                    label="ffmpeg · convert"
+                    label="ffmpeg - convert"
                   >
                     <AudioWaveformIcon />
-                    ffmpeg · convert
+                    ffmpeg - convert
                   </AnchorHeading>
-                  <span className="tag">external · channel formats</span>
+                  <span className="tag">external - channel formats</span>
                   <p>
                     Turns track <code>TI</code> into the PCM DEE reads, in DEE's
                     channel order. With <code>pipe = 'auto'</code> (the default)
@@ -1485,12 +1485,12 @@ export default function ToolChain() {
                   <AnchorHeading
                     as="h3"
                     id="ffmpeg-copy-to-pipe"
-                    label="ffmpeg · copy to pipe"
+                    label="ffmpeg - copy to pipe"
                   >
                     <CopyIcon />
-                    ffmpeg · copy to pipe
+                    ffmpeg - copy to pipe
                   </AnchorHeading>
-                  <span className="tag">external · Atmos from a container</span>
+                  <span className="tag">external - Atmos from a container</span>
                   <p>
                     truehdd only reads raw TrueHD and harletty raw DTS, so for
                     mkv / mka / m2ts ffmpeg copies the track unchanged and
@@ -1572,7 +1572,7 @@ export default function ToolChain() {
                     truehdd
                   </AnchorHeading>
                   <span className="tag">
-                    external · TrueHD Atmos sources of the Atmos formats and
+                    external - TrueHD Atmos sources of the Atmos formats and
                     ac4-ims
                   </span>
                   <p>
@@ -1666,7 +1666,7 @@ export default function ToolChain() {
                     harletty
                   </AnchorHeading>
                   <span className="tag">
-                    external · DTS:X and Auro-3D sources of the Atmos formats
+                    external - DTS:X and Auro-3D sources of the Atmos formats
                     and ac4-ims
                   </span>
                   <p>
@@ -1747,7 +1747,7 @@ export default function ToolChain() {
                     <BoxIcon />
                     Atmos masters
                   </AnchorHeading>
-                  <span className="tag">no tool · read by DEE</span>
+                  <span className="tag">no tool - read by DEE</span>
                   <p>
                     ADM BWF and DAMF masters go to DEE as they are: no ffprobe,
                     no ffmpeg, no truehdd, no harletty and nothing in TEMP (the
@@ -1803,7 +1803,7 @@ export default function ToolChain() {
                     <GaugeIcon />
                     dee_measure_loudness
                   </AnchorHeading>
-                  <span className="tag">DEE · -mo / AC4 -dn</span>
+                  <span className="tag">DEE - -mo / AC4 -dn</span>
                   <p>
                     A separate loudness pass, used by <code>-mo</code> and AC4{" "}
                     <code>-dn</code> (see <a href="#loudness">Loudness</a>).
@@ -1857,7 +1857,7 @@ export default function ToolChain() {
                     <CpuIcon />
                     DEE encoders
                   </AnchorHeading>
-                  <span className="tag">DEE 6.7 · from the dee folder</span>
+                  <span className="tag">DEE 6.7 - from the dee folder</span>
                   <p>
                     Every encode starts with{" "}
                     <code>--progress 1 --overwrite 1</code> and ends with the
@@ -1865,7 +1865,7 @@ export default function ToolChain() {
                     lines drive the bar; <code>[Source loudness]</code> shows
                     the measured dB. DD, DDP, AC4, AAC and <code>-mo</code> read
                     ffmpeg's PCM from the pipe (<code>pipe = 'auto'</code>, see
-                    ffmpeg · convert): <code>PIPE</code> is{" "}
+                    ffmpeg - convert): <code>PIPE</code> is{" "}
                     <code>/dev/stdin</code> (Windows:{" "}
                     <code>named_pipe://\\.\pipe\deew-PID-JOB</code>, which DEE
                     creates before ffmpeg is started) and <code>PCMFMT</code> is{" "}
@@ -1917,7 +1917,7 @@ export default function ToolChain() {
                   </div>
                 </div>
                 <div className="module-body">
-                  <h4>DD · DDP (≤ 5.1, and 7.1 with --ddp-mode bluray)</h4>
+                  <h4>DD / DDP (≤ 5.1, and 7.1 with --ddp-mode bluray)</h4>
                   <p className="lede" style={{ fontSize: "13px" }}>
                     From an Atmos master the same command reads{" "}
                     <code>--input-format atmos_mezz -i IN</code>, with{" "}
@@ -2207,7 +2207,7 @@ export default function ToolChain() {
                     dee_shim
                   </AnchorHeading>
                   <span className="tag">
-                    external · in front of a DEE encoder
+                    external - in front of a DEE encoder
                   </span>
                   <p>
                     Loads the untouched DEE encoder (<code>--binary</code>) into
@@ -2300,7 +2300,7 @@ export default function ToolChain() {
                     {" --temp-dir "}
                     <span className="v">{"TEMP/dee-PID-INDEX"}</span>
                   </pre>
-                  <h4>TrueHD, DRC none · 96 kHz</h4>
+                  <h4>TrueHD, DRC none / 96 kHz</h4>
                   <pre className="argv">
                     <span className="p">{"dee_shim"}</span>
                     {" dthd_encoder --binary "}
@@ -2332,7 +2332,7 @@ export default function ToolChain() {
                     {" --temp-dir "}
                     <span className="v">{"TEMP/dee-PID-INDEX"}</span>
                   </pre>
-                  <h4>7.1 DDP standard · 7.0 DDP · 5.0 DD/DDP</h4>
+                  <h4>7.1 DDP standard / 7.0 DDP / 5.0 DD/DDP</h4>
                   <pre className="argv">
                     <span className="p">{"dee_shim"}</span>
                     {" ddp_encoder --binary "}

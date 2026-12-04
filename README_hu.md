@@ -34,11 +34,10 @@
 - DD / DDP / DDP Atmos / TrueHD / TrueHD Atmos / AC4 / AC4 Atmos / AC4 IMS / AAC encode-olás
 - Dolby Atmos mastereket / TrueHD Atmos-t / DTS:X-et / Auro-3D-t kódol DDP Atmos / TrueHD Atmos / AC4 Atmos / AC4 IMS formátumba a truehdd és a harletty segítségével
 - több kódolást párhuzamosan futtat batch encodingnál (lásd a [config leírást](https://github.com/pcrlnd/deew/blob/main/config_hu.md))
-- működik Windowson, Linuxon és macOS-en
 - automatikus mintavételezésiráta-konvertálás ffmpeg soxr resamplerét használva nem támogatott mintavételezési ráta esetén
 - automatikus csatornafelcserélés 7.1-es forrásoknál (DEE valamiért megcseréli az Ls, Rs csatornákat az Lrs, Rrs-sel)
 - automatikusan kompenzálja az encoderek késleltetését
-- akár videó inputokkal is működik
+- akár videó inputokkal is működik, az audiosávot a `-ti`-vel lehet kiválasztani
 - sokoldalú delay opció, ami támogat ms, s and és frame@fps formát is, delay parse-olása fájlnévből szintén támogatott
 
 A [deew tool chain](https://deew.app/tool-chain) oldal megmutatja, hogyan köti össze a deew az ffprobe-ot, az ffmpeg-et, a truehdd-t, a dee_shim-et és a DEE eszközeit, és formátumonként pontosan milyen opciókat ad át mindegyiknek.

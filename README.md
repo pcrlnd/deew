@@ -34,11 +34,10 @@
 - encodes DD / DDP / DDP Atmos / TrueHD / TrueHD Atmos / AC4 / AC4 Atmos / AC4 IMS / AAC
 - encodes Dolby Atmos masters / TrueHD Atmos / DTS:X / Auro-3D to DDP Atmos / TrueHD Atmos / AC4 Atmos / AC4 IMS using truehdd and harletty
 - runs multiple encodes in parallel for batch encoding (see [config documentation](https://github.com/pcrlnd/deew/blob/main/config.md))
-- works on Windows, Linux and macOS
 - automatic sample rate conversion using ffmpeg's soxr resampler in case of an unsupported sample rate
 - automatic channel swapping for 7.1 sources (DEE swaps Ls Rs with Lrs Rrs for some reason)
 - automatically compensates for the delay of the encoders
-- works even with video inputs
+- works even with video inputs, select the audio track with `-ti`
 - versatile delay option that supports ms, s and also frame@fps formats, parsing delay from filenames also supported
 
 The [deew tool chain](https://deew.app/tool-chain) page shows how deew connects ffprobe, ffmpeg, truehdd, harletty, dee_shim and the DEE tools, with the exact options it passes to each one for every format.

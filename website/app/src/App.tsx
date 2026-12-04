@@ -207,15 +207,9 @@ export default function App() {
           >
             Get started
           </AnchorHeading>
-          <p className="mt-2 mb-6 max-w-2xl text-muted-foreground">
-            deew ships as standalone builds for{" "}
-            <b className="text-foreground">Windows</b>,{" "}
-            <b className="text-foreground">Linux</b> and{" "}
-            <b className="text-foreground">macOS</b>, both as a command line
-            tool and as a desktop GUI. You can also build it from source.
-          </p>
-
-          <GetStarted platform={platform} />
+          <div className="mt-6">
+            <GetStarted platform={platform} />
+          </div>
 
           <div className="mt-6 border bg-card text-card-foreground">
             <div className="border-b p-4 max-[239px]:p-2">

@@ -22,7 +22,6 @@ export const features: Feature[] = [
       href: "https://github.com/pcrlnd/deew/blob/main/config.md",
     },
   },
-  { text: "works on Windows, Linux and macOS" },
   {
     text: "automatic sample rate conversion using ffmpeg's soxr resampler in case of an unsupported sample rate",
   },
@@ -30,7 +29,7 @@ export const features: Feature[] = [
     text: "automatic channel swapping for 7.1 sources (DEE swaps Ls Rs with Lrs Rrs for some reason)",
   },
   { text: "automatically compensates for the delay of the encoders" },
-  { text: "works even with video inputs" },
+  { text: "works even with video inputs, select the audio track with -ti" },
   {
     text: "versatile delay option that supports ms, s and also frame@fps formats, parsing delay from filenames also supported",
   },

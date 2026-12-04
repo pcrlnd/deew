@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { CheckIcon, CopyIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -9,10 +9,13 @@ export function CopyBlock({
   text,
   label,
   wrap = false,
+  children,
 }: {
   text: string
   label: string
   wrap?: boolean
+  /** Highlighted rendering of `text`; `text` is still what gets copied. */
+  children?: ReactNode
 }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -42,10 +45,10 @@ export function CopyBlock({
       <pre
         className={cn(
           "min-w-0 flex-1 py-1 font-mono text-sm",
-          wrap ? "break-all whitespace-pre-wrap" : "overflow-x-auto"
+          wrap ? "break-words whitespace-pre-wrap" : "overflow-x-auto"
         )}
       >
-        <code>{text}</code>
+        <code>{children ?? text}</code>
       </pre>
       <Button
         variant="ghost"
