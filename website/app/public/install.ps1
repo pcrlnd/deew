@@ -339,6 +339,7 @@ function Invoke-Install {
     Write-Host 'Next steps:'
     Write-Segments @(@('  1. Download the tools (everything except DEE): ', 'plain'), @('deew -gt', 'bold-cyan'))
     Write-Host "  2. DEE must be installed separately: $InstallDoc"
+    Write-Segments @(@('  Updating: ', 'plain'), @('deew -u', 'bold-cyan'))
     if ($wantWeb) { Write-Segments @(@('  ', 'plain'), @('Web UI', 'bold-magenta'), @(': ', 'plain'), @('deew-web', 'bold-cyan')) }
 }
 

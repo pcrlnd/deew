@@ -57,14 +57,16 @@ valamint a `config.toml`, a `dee/` (`dee_ddp_encoder`, `dee_dthd_encoder`, ... `
 
 ## deew telepítése
 ### standalone buildet használva (Windows 10-11/Linux/macOS):
-- töltsd le a legfrissebb `deew`-t innen: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
-- Linuxon/macOS-en tedd futtathatóvá: `chmod +x deew` / `chmod +x deew-macos`
-- futtasd: `deew.exe` / `deew` / `deew-macos`\
-*(terminálból futtasd, duplaklikk nem fog működni)*
-- az első futtatáskor készíteni fog egy config fájlt
-- a `deew -gt` mindent letölt a deew mellé (a DEE kivételével)
-- frissítés: futtasd a `deew -u` parancsot
-- GUI és Web UI: a `deew -u all` letölti a `deew-gui`-t és a `deew-web`-et a deew mellé (utána a `deew -u` őket is frissíti). Fordítva is működik: kezdd a GUI-val, és a Utilities → Update and install all letölti a CLI-t (és a Web UI-t)
+Windows (PowerShell):
+```powershell
+irm https://deew.app/install.ps1 | iex
+```
+
+Linux / macOS:
+```sh
+curl -fsSL https://deew.app/install | sh
+```
+
 - GUI: Linuxon szükség van a WebKitGTK runtime-ra: `libwebkit2gtk-4.1-0` - Debian/Ubuntu, `webkit2gtk4.1` - Fedora, `webkit2gtk-4.1` - Arch (a Windows 10/11 már tartalmazza a szükséges `WebView2` runtime-ot)
 
 ## Buildelés

@@ -374,10 +374,14 @@ COMPS="${C_BC}CLI$C_0"
 printf '  %sFolder: %s%s%s%s (%s)\n' "$C_D" "$C_0" "$C_BY" "$DIR" "$C_0" "$COMPS"
 [ -z "$GUI_APPS" ] || printf '          %s%s%s (%sGUI%s)\n' "$C_BY" "$GUI_APPS" "$C_0" "$C_M" "$C_0"
 printf '  %sPATH:   %s%s\n' "$C_D" "$C_0" "$PATH_NOTE"
+if [ "$PLATFORM" = linux ] && [ "$WANT_GUI" = 1 ]; then
+    say "  For the ${C_M}GUI$C_0 the WebKitGTK runtime is needed: ${C_BY}libwebkit2gtk-4.1-0$C_0 - Debian/Ubuntu, ${C_BY}webkit2gtk4.1$C_0 - Fedora, ${C_BY}webkit2gtk-4.1$C_0 - Arch"
+fi
 say ""
 say "Next steps:"
 say "  1. Download the tools (everything except DEE): $C_BC$CLI_CMD -gt$C_0"
 say "  2. DEE must be installed separately: $INSTALL_DOC"
+say "  Updating: $C_BC$CLI_CMD -u$C_0"
 if [ "$WANT_WEB" = 1 ]; then
     say "  ${C_M}Web UI$C_0: $C_BC$WEB_CMD$C_0"
 fi

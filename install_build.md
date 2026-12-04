@@ -57,14 +57,16 @@ plus `config.toml`, `dee/` (`dee_ddp_encoder`, `dee_dthd_encoder`, ... `license.
 
 ## deew installation
 ### with standalone build (Windows 10-11/Linux/macOS):
-- grab the latest `deew` from: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
-- on Linux/macOS make it executable: `chmod +x deew` / `chmod +x deew-macos`
-- run with: `deew.exe` / `deew` / `deew-macos`\
-*(run the binary from terminal, doubleclicking it won't work)*
-- on the first run it will create a config file
-- run `deew -gt` to download everything next to deew (except DEE)
-- updating: run `deew -u`
-- GUI and Web UI: `deew -u all` downloads `deew-gui` and `deew-web` next to deew (after that `deew -u` updates them too). It also works the other way round: start with the GUI, and its Utilities → Update and install all downloads the CLI (and the Web UI)
+Windows (PowerShell):
+```powershell
+irm https://deew.app/install.ps1 | iex
+```
+
+Linux / macOS:
+```sh
+curl -fsSL https://deew.app/install | sh
+```
+
 - GUI: Linux needs the WebKitGTK runtime: `libwebkit2gtk-4.1-0` - Debian/Ubuntu, `webkit2gtk4.1` - Fedora, `webkit2gtk-4.1` - Arch (Windows 10/11 already include the needed `WebView2` runtime)
 
 ## Building
