@@ -17,39 +17,43 @@
 <p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/README.md">English readme</a>
  • <a href="https://github.com/pcrlnd/deew/blob/main/README_hu.md">Magyar leírás</a></p>
 
-<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/install_build.md">Installation and building</a>
- • <a href="https://github.com/pcrlnd/deew/blob/main/config.md">Config documentation</a></p>
-
 ## DDP encoding has never been so easy!
 
 ![img](website/terminal.gif)
 
+## Contents
+- [Description](#description)
+- [Installation, building, config](#installation-building-config)
+- [Usage](#usage)
+- [Examples](#examples)
+- [Discussion and support](#discussion-and-support)
+- [Donate](#donate)
+
 # Description
 - drives the command line tools of Dolby Encoding Engine 6.7 and creates the intermediate files in the background, giving you a proper tool
-- encodes DD, DDP, DDP Atmos, TrueHD, TrueHD Atmos, AC4, AC4 Atmos, AC4 IMS (immersive stereo) and AAC (always 2.0, mono inputs are rejected)
-- re-encodes TrueHD Atmos to DDP Atmos / TrueHD Atmos / AC4 Atmos from the Atmos master (raw `.thd` or a container like mkv/mka/m2ts, use `-ti` to select the track; decoded with truehdd, DDP Atmos and TrueHD Atmos use dee_shim to stop DEE smoothing the object positions a second time)
-- encodes DTS:X and Auro-3D (in 24-bit DTS-HD MA, or in 24-bit FLAC, PCM and TrueHD with a harletty that reads PCM, `--codec wav`; ffmpeg pipes the decoded wav, bit-exact) to DDP Atmos / TrueHD Atmos / AC4 Atmos / AC4 IMS (raw `.dts` or a container): harletty decodes them into an Atmos master, which goes into DEE like a TrueHD Atmos source; harletty's DTS:X decoding is based on reverse engineering, some DTS:X layouts are marked experimental (deew warns about them), check the result. Every other format decodes DTS with ffmpeg as before (the DTS:X / Auro-3D track as its 5.1 / 7.1 bed)
-- reads Dolby Atmos masters directly: ADM BWF (`.wav`/`.bwf` with `chna` and `axml` chunks) and DAMF (`.atmos` with its `.atmos.audio` and `.atmos.metadata`) go straight into DEE for `ddp-atmos`, `thd-atmos`, `ac4-atmos` and `ac4-ims` (no truehdd, no ffmpeg), and `-mo` measures them; `dd`/`ddp` get a 5.1 (or `-dm 2`/`1`) render of the master from DEE
-- runs multiple encodes in parallel for batch encoding (see `max_instances` in the [config documentation](https://github.com/pcrlnd/deew/blob/main/config.md))
+- encodes DD / DDP / DDP Atmos / TrueHD / TrueHD Atmos / AC4 / AC4 Atmos / AC4 IMS / AAC
+- encodes Dolby Atmos masters / TrueHD Atmos / DTS:X / Auro-3D to DDP Atmos / TrueHD Atmos / AC4 Atmos / AC4 IMS using truehdd and harletty
+- runs multiple encodes in parallel for batch encoding (see [config documentation](https://github.com/pcrlnd/deew/blob/main/config.md))
 - works on Windows, Linux and macOS
 - automatic sample rate conversion using ffmpeg's soxr resampler in case of an unsupported sample rate
-  - for DD/DDP/AC4 unsupported rates will be converted to 48 kHz
-  - for TrueHD unsupported rates will be converted to 48 kHz if source sample rate is lower than 72 kHz, otherwise will be converted to 96 kHz
 - automatic channel swapping for 7.1 sources (DEE swaps Ls Rs with Lrs Rrs for some reason)
-- automatically compensates for the delay of the encoders: 256 samples for DD/DDP, 2048 for AC4, 1710 / 1702 / 1600 for AAC (up to 71 / 72–87 / from 88 kbps), 32 more when DEE does the downmix (TrueHD has none)
+- automatically compensates for the delay of the encoders
 - works even with video inputs
-- AC4 `-dn` (loudness measurement) doesn't support 7.1 sources
 - versatile delay option that supports ms, s and also frame@fps formats, parsing delay from filenames also supported
 
 The [deew tool chain](https://deew.app/tool-chain) page shows how deew connects ffprobe, ffmpeg, truehdd, harletty, dee_shim and the DEE tools, with the exact options it passes to each one for every format.
 
-# Installation and building
-Requirements, where deew looks for the programs, installing Dolby Encoding Engine, installing deew (standalone build or `cargo install`), building from source, the GUI and the Web UI: [install_build.md](https://github.com/pcrlnd/deew/blob/main/install_build.md).
+# Installation, building, config
+Requirements, where deew looks for the programs, installing Dolby Encoding Engine, installing deew, GUI and Web UI, building from source: [install_build.md](https://github.com/pcrlnd/deew/blob/main/install_build.md).
 
 The config file (`config.toml`, created on the first run) is documented in [config.md](https://github.com/pcrlnd/deew/blob/main/config.md).
 
 # Usage
-Run `deew -h` to see the options, `deew -fh` (`--full-help`) shows all of them, including the advanced ones.
+CLI: Run `deew -h` to see the options, `deew -fh` (`--full-help`) shows all of them, including the advanced ones.
+
+Web UI (`deew-web`):
+- run it and open [http://127.0.0.1:8765](http://127.0.0.1:8765), use `--host 0.0.0.0` to make it reachable from other machines
+- login: run the `deew-web --hash-password` command and add it to your config (see [config.md](https://github.com/pcrlnd/deew/blob/main/config.md))
 
 # Examples
 <details>
@@ -85,7 +89,7 @@ encode multiple formats/bitrates while creating the temp file only once
 
 </details>
 
-# Discussion and Support
+# Discussion and support
 [https://t.me/deew_supp](https://t.me/deew_supp)
 
 # Donate

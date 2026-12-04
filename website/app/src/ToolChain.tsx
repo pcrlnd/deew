@@ -189,7 +189,7 @@ export default function ToolChain() {
         <div className="wrap">
           <header>
             <div className="eyebrow">
-              deew {__DEEW_VERSION__} · how the tools are wired
+              deew {__DEEW_VERSION__} - how the tools are wired
             </div>
             <h1>deew tool chain</h1>
             <p className="lede">
@@ -1577,9 +1577,16 @@ export default function ToolChain() {
                   </span>
                   <p>
                     Decodes the Atmos presentation into a DAMF master: the
-                    object audio plus its metadata. Afterwards deew checks that
-                    an Atmos presentation was found and that the decoded length
-                    matches ffprobe's duration.
+                    object audio plus its metadata. Afterwards deew checks the{" "}
+                    <code>--json</code> result: an Atmos presentation was found;
+                    the stream doesn't change its format (truehdd writes a part
+                    per change and lists them as segments: more than one
+                    segment, an Atmos presentation that starts late, or another
+                    presentation next to it fails the job, which lists the parts
+                    with their times); it decoded frames and as much audio as
+                    ffprobe's duration says (±1 s). Damage (access units
+                    replaced with silence or skipped, invalid branch points)
+                    becomes a warning.
                   </p>
                 </div>
                 <div className="ports">
@@ -1610,18 +1617,35 @@ export default function ToolChain() {
                         <code>NAME.caf</code> instead when there is no Atmos
                         (the job fails)
                       </li>
-                      <li>JSON lines on stdout → frame count, progress</li>
+                      <li>
+                        a format change makes truehdd write one part per change
+                        (<code>NAME_&lt;access unit&gt;.*</code>), the job fails
+                      </li>
+                      <li>
+                        the <code>--json</code> result on <b>stdout</b> →
+                        presentations, segments, frames / samples, damage
+                      </li>
+                      <li>
+                        the JSON log on <b>stderr</b> (
+                        <code>--log-format json</code>) → progress records (time
+                        / length, about every second), the error that ends it,
+                        and warnings, grouped by code: bed conform problems
+                        (late metadata, a bed larger than decoded, a bed that
+                        differs from the stream header, objects without
+                        metadata) and trailing bytes are shown, the rest go to
+                        the log only
+                      </li>
                     </ul>
                   </div>
                 </div>
                 <div className="module-body">
                   <pre className="argv">
                     <span className="p">{"truehdd"}</span>
-                    {" decode --presentation 3 --json "}
+                    {
+                      " --log-format json decode --presentation 3 --json --progress "
+                    }
                     <span className="c">
-                      {
-                        "[--progress, file IN only] [--warp-mode M] [--bed-conform]"
-                      }
+                      {"[--warp-mode M] [--bed-conform]"}
                     </span>
                     {" --output-path "}
                     <span className="v">{"TEMP/NAME"}</span>{" "}
@@ -2493,9 +2517,9 @@ export default function ToolChain() {
                         the headers of ADM BWF / DAMF Atmos masters (no ffprobe)
                       </li>
                       <li>
-                        ffmpeg stderr (<code>time=</code>), truehdd and harletty
-                        JSON lines, DEE stdout (<code>N %</code>,{" "}
-                        <code>measured_loudness</code>)
+                        ffmpeg stderr (<code>time=</code>), truehdd's JSON log
+                        (stderr) and result, harletty JSON lines, DEE stdout (
+                        <code>N %</code>, <code>measured_loudness</code>)
                       </li>
                       <li>each tool's exit code and last stderr line</li>
                     </ul>

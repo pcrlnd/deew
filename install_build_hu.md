@@ -55,38 +55,25 @@ valamint a `config.toml`, a `dee/` (`dee_ddp_encoder`, `dee_dthd_encoder`, ... `
 - a DEE Linux-verziója nem tartalmaz TrueHD encodert (`dee_dthd_encoder`): a [dthd-mac2linux](https://github.com/truehdd/dthd-mac2linux) a macOS-es változatból tud Linuxos `dee_dthd_encoder`-t buildelni, ezt told a DEE mappájába
 - Apple silicon gépen a macOS-es eszközökhöz Rosetta 2 kell
 
-## deew (CLI) telepítése
+## deew telepítése
 ### standalone buildet használva (Windows 10-11/Linux/macOS):
-- tölsd le a legfrissebb buildet (`deew` / `deew.exe` / `deew-macos`) innen: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
-- Linuxon/macOS-en tedd futtathatóvá: `chmod +x deew` (macOS-en `chmod +x deew-macos`)
-- futtasd: `deew` (Windowson `deew.exe`, macOS-en `deew-macos`)\
+- töltsd le a legfrissebb `deew`-t innen: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
+- Linuxon/macOS-en tedd futtathatóvá: `chmod +x deew` / `chmod +x deew-macos`
+- futtasd: `deew.exe` / `deew` / `deew-macos`\
 *(terminálból futtasd, duplaklikk nem fog működni)*
-- az első futtatáskor készíteni fog egy config fájlt (az eszközöket told a deew mellé vagy a PATH-ba, lásd fent)
-- a `deew -gt` a DEE kivételével mindent letölt a deew mellé (ffmpeg, ffprobe, truehdd, dee_shim)
-- frissítés: futtasd a `deew -u` parancsot, vagy töltsd le a legfrissebb buildet innen: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
-
-### forrásból buildelve (Windows/Linux/macOS):
-- telepítsd a Rustot, ha még nincs fent: [https://rustup.rs](https://rustup.rs)
-- futtasd a következő parancsot: `cargo install deew`
-- futtasd: `deew`
 - az első futtatáskor készíteni fog egy config fájlt
-- frissítés: futtasd újra ugyanezt a parancsot: `cargo install deew`
-- a deew 3.x vagy régebbi verziójáról frissítve generálj új configot a `deew -gc` paranccsal (a config formátuma megváltozott az 5.0.0-ban)
+- a `deew -gt` mindent letölt a deew mellé (a DEE kivételével)
+- frissítés: futtasd a `deew -u` parancsot
+- GUI és Web UI: a `deew -u all` letölti a `deew-gui`-t és a `deew-web`-et a deew mellé (utána a `deew -u` őket is frissíti). Fordítva is működik: kezdd a GUI-val, és a Utilities → Update and install all letölti a CLI-t (és a Web UI-t)
+- GUI: Linuxon szükség van a WebKitGTK runtime-ra: `libwebkit2gtk-4.1-0` - Debian/Ubuntu, `webkit2gtk4.1` - Fedora, `webkit2gtk-4.1` - Arch (a Windows 10/11 már tartalmazza a szükséges `WebView2` runtime-ot)
 
-## GUI
-- tölsd le a `deew-gui` / `deew-gui.exe` / `deew-gui-macos.zip` fájlt innen: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases), és told a CLI binárisod mellé ugyanabba a mappába (a mellette lévő `deew` fájlt keresi, Windowson `deew.exe`-t)
-- Linuxon tedd futtathatóvá a binárisokat: `chmod +x deew deew-gui`
-- macOS-en csomagold ki a `deew-gui-macos.zip` fájlt. Vagy told a `deew-gui.app`-ot a deew mappájába, a `deew-macos` mellé (hordozható; `chmod +x deew-macos`), vagy az Applications mappába: ekkor a CLI, a `config.toml`, a `dee/` és az eszközök a `~/Library/Application Support/deew/` mappában vannak, és a Utilities → Update and install all ide tölti le a CLI-t. Az app nem tartalmazza a CLI-t, lásd: [Hol keresi deew a programokat](https://github.com/pcrlnd/deew/blob/main/install_build_hu.md#hol-keresi-deew-a-programokat). Az app nincs aláírva: első indításkor használd a Rendszerbeállítások → Adatvédelem és biztonság → "Mindenképp megnyitás" gombot, vagy futtasd: `xattr -dr com.apple.quarantine deew-gui.app`
-- Linuxon szükség van a WebKitGTK runtime-ra: `libwebkit2gtk-4.1-0` (Debian/Ubuntu), `webkit2gtk4.1` (Fedora), `webkit2gtk-4.1` (Arch)
-- Windows 10/11 már tartalmazza a szükséges `WebView2` runtime-ot
-- a GUI saját verziószámot használ, a CLI-tól függetlenül
-- forrásból buildelve: `cd gui && npm install && npm run tauri build -- --no-bundle` (a binárist a `gui/target/release/` mappában találod), fejlesztéshez használd: `npm run tauri dev`
-- részletesebb leírás (fejlesztés, webes mód, biztonsági megjegyzések): [GUI leírás](https://github.com/pcrlnd/deew/blob/main/gui/README_hu.md)
+## Buildelés
+### deew CLI (Windows/Linux/macOS):
+- telepítsd a Rustot, ha még nincs fent: [https://rustup.rs](https://rustup.rs)
+- `cargo install deew`
 
-## Web UI
-- a `deew-web` a GUI a böngésződben, hasznos lehet egy headless szerverhez (nem kell hozzá WebKit)
-- tölsd le a `deew-web` / `deew-web.exe` / `deew-web-macos` fájlt innen: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases), és tedd a CLI binary mellé
-- Linuxon/macOS-en futtasd: `chmod +x deew-web` (macOS-en `chmod +x deew-web-macos`)
-- indítsd el, és nyisd meg: [http://127.0.0.1:8765](http://127.0.0.1:8765), használd `--host 0.0.0.0`-t, hogy más gépekről is elérhető legyen
-- bejelentkezés: futtasd a `deew-web --hash-password` parancsot, és add hozzá a `config.toml` `[gui_web.web_users]` részéhez `név = 'hash'` formában (lásd [config_hu.md](https://github.com/pcrlnd/deew/blob/main/config_hu.md))
-- forrásból buildelve: `cd gui && npm install && npm run build && cargo build -p deew-web --release` (a binárist a `gui/target/release/` mappában találod)
+### GUI:
+- `cd gui && npm install && npm run tauri build -- --no-bundle` (a binárist a `gui/target/release/` mappában találod), fejlesztéshez használd: `npm run tauri dev`
+
+### Web UI:
+- `cd gui && npm install && npm run build && cargo build -p deew-web --release` (a binárist a `gui/target/release/` mappában találod)

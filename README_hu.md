@@ -17,38 +17,43 @@
 <p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/README.md">English readme</a>
  • <a href="https://github.com/pcrlnd/deew/blob/main/README_hu.md">Magyar leírás</a></p>
 
-<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/install_build_hu.md">Telepítés és buildelés</a>
- • <a href="https://github.com/pcrlnd/deew/blob/main/config_hu.md">Config leírás</a></p>
-
 ## DDP encode-olás még sosem volt ilyen egyszerű!
 
 ![img](website/terminal.gif)
 
+## Tartalom
+- [Leírás](#leírás)
+- [Telepítés, buildelés, config](#telepítés-buildelés-config)
+- [Használat](#használat)
+- [Példák](#példák)
+- [Beszélgetés és support](#beszélgetés-és-support)
+- [Támogatás](#támogatás)
+
 # Leírás
 - a Dolby Encoding Engine 6.7 parancssori eszközeit vezérli, és a háttérben létrehozza az intermediate fájlokat, rendes felületet adva
-- DD, DDP, DDP Atmos, AC4, AC4 Atmos, AC4 IMS (immersive stereo), AAC (mindig 2.0, mono inputot elutasít) és TrueHD encode-olás
-- a TrueHD Atmos-t az Atmos masterből kódolja újra DDP Atmos / TrueHD Atmos / AC4 Atmos formátumba (nyers `.thd` vagy konténer, pl. mkv/mka/m2ts, a sávot a `-ti`-vel lehet kiválasztani; truehdd-vel dekódolja, a DDP Atmos és a TrueHD Atmos a dee_shim-et használja, hogy a DEE ne simítsa az objektumpozíciókat másodszor is)
-- Dolby Atmos mastereket közvetlenül olvas: az ADM BWF (`.wav`/`.bwf` `chna` és `axml` chunkokkal) és a DAMF (`.atmos` az `.atmos.audio` és `.atmos.metadata` fájlokkal) a `ddp-atmos`, `thd-atmos`, `ac4-atmos` és `ac4-ims` formátumoknál egyenesen a DEE-be megy (truehdd és ffmpeg nélkül), az `-mo` megméri őket; a `dd`/`ddp` a DEE-től kap 5.1-es (vagy `-dm 2`/`1`) renderelést a masterből
-- több kódolást párhuzamosan futtat batch encodingnál (lásd a `max_instances`-t a [config leírásban](https://github.com/pcrlnd/deew/blob/main/config_hu.md))
+- DD / DDP / DDP Atmos / TrueHD / TrueHD Atmos / AC4 / AC4 Atmos / AC4 IMS / AAC encode-olás
+- Dolby Atmos mastereket / TrueHD Atmos-t / DTS:X-et / Auro-3D-t kódol DDP Atmos / TrueHD Atmos / AC4 Atmos / AC4 IMS formátumba a truehdd és a harletty segítségével
+- több kódolást párhuzamosan futtat batch encodingnál (lásd a [config leírást](https://github.com/pcrlnd/deew/blob/main/config_hu.md))
 - működik Windowson, Linuxon és macOS-en
 - automatikus mintavételezésiráta-konvertálás ffmpeg soxr resamplerét használva nem támogatott mintavételezési ráta esetén
-  - DD/DDP/AC4 esetén a mintavételezési rátát 48 kHz-re konvertálja
-  - TrueHD esetén a mintavételezési rátát 48 kHz-re konvertálja, ha a forrásé kisebb mint 72 kHz, fölötte 96 kHz-re
 - automatikus csatornafelcserélés 7.1-es forrásoknál (DEE valamiért megcseréli az Ls, Rs csatornákat az Lrs, Rrs-sel)
-- automatikusan kompenzálja az encoderek késleltetését: DD/DDP esetén 256, AC4 esetén 2048, AAC esetén 1710 / 1702 / 1600 minta (71 kbps-ig / 72–87 / 88 kbps-től), plusz 32, ha a downmixet a DEE végzi (a TrueHD-nél nincs)
+- automatikusan kompenzálja az encoderek késleltetését
 - akár videó inputokkal is működik
-- az AC4 `-dn` (hangosságmérés) nem támogat 7.1-es forrást
 - sokoldalú delay opció, ami támogat ms, s and és frame@fps formát is, delay parse-olása fájlnévből szintén támogatott
 
 A [deew tool chain](https://deew.app/tool-chain) oldal megmutatja, hogyan köti össze a deew az ffprobe-ot, az ffmpeg-et, a truehdd-t, a dee_shim-et és a DEE eszközeit, és formátumonként pontosan milyen opciókat ad át mindegyiknek.
 
-# Telepítés és buildelés
-Követelmények, hol keresi deew a programokat, a Dolby Encoding Engine telepítése, a deew telepítése (standalone build vagy `cargo install`), a buildelés forrásból, a GUI és a Web UI: [install_build_hu.md](https://github.com/pcrlnd/deew/blob/main/install_build_hu.md).
+# Telepítés, buildelés, config
+Követelmények, hol keresi deew a programokat, a Dolby Encoding Engine telepítése, a deew, a GUI és a Web UI telepítése, a buildelés forrásból: [install_build_hu.md](https://github.com/pcrlnd/deew/blob/main/install_build_hu.md).
 
 A config fájl (`config.toml`, az első futtatáskor készül) leírása: [config_hu.md](https://github.com/pcrlnd/deew/blob/main/config_hu.md).
 
 # Használat
-Az opciókat a `deew -h` mutatja, a `deew -fh` (`--full-help`) mindet, a haladókat is.
+CLI: Az opciókat a `deew -h` mutatja, a `deew -fh` (`--full-help`) mindet, a haladókat is.
+
+Web UI (`deew-web`):
+- indítsd el, és nyisd meg: [http://127.0.0.1:8765](http://127.0.0.1:8765), használd `--host 0.0.0.0`-t, hogy más gépekről is elérhető legyen
+- bejelentkezés: futtasd a `deew-web --hash-password` parancsot, és add hozzá a configodhoz (lásd [config_hu.md](https://github.com/pcrlnd/deew/blob/main/config_hu.md))
 
 # Példák
 <details>

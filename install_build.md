@@ -55,38 +55,25 @@ plus `config.toml`, `dee/` (`dee_ddp_encoder`, `dee_dthd_encoder`, ... `license.
 - the Linux version of DEE doesn't include a TrueHD encoder (`dee_dthd_encoder`): [dthd-mac2linux](https://github.com/truehdd/dthd-mac2linux) can build a Linux `dee_dthd_encoder` from the macOS one, put it into the DEE folder
 - on Apple silicon the macOS tools need Rosetta 2
 
-## deew (CLI) installation
+## deew installation
 ### with standalone build (Windows 10-11/Linux/macOS):
-- grab the latest build (`deew` / `deew.exe` / `deew-macos`) from: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
-- on Linux/macOS make it executable: `chmod +x deew` (`chmod +x deew-macos` on macOS)
-- run with: `deew` (`deew.exe` on Windows, `deew-macos` on macOS)\
+- grab the latest `deew` from: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
+- on Linux/macOS make it executable: `chmod +x deew` / `chmod +x deew-macos`
+- run with: `deew.exe` / `deew` / `deew-macos`\
 *(run the binary from terminal, doubleclicking it won't work)*
-- on the first run it will create a config file (the tools go next to deew or in your PATH, see above)
-- run `deew -gt` to download everything except DEE (ffmpeg, ffprobe, truehdd, harletty, dee_shim) next to deew
-- updating: run `deew -u`, or grab the latest build from: [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases)
-
-### build from source (Windows/Linux/macOS):
-- install Rust if you don't have it already: [https://rustup.rs](https://rustup.rs)
-- run: `cargo install deew`
-- run with: `deew`
 - on the first run it will create a config file
-- updating: run the same command again: `cargo install deew`
-- after updating from deew 3.x or older generate a new config with `deew -gc` (the config format changed in 5.0.0)
+- run `deew -gt` to download everything next to deew (except DEE)
+- updating: run `deew -u`
+- GUI and Web UI: `deew -u all` downloads `deew-gui` and `deew-web` next to deew (after that `deew -u` updates them too). It also works the other way round: start with the GUI, and its Utilities → Update and install all downloads the CLI (and the Web UI)
+- GUI: Linux needs the WebKitGTK runtime: `libwebkit2gtk-4.1-0` - Debian/Ubuntu, `webkit2gtk4.1` - Fedora, `webkit2gtk-4.1` - Arch (Windows 10/11 already include the needed `WebView2` runtime)
 
-## GUI
-- download `deew-gui` / `deew-gui.exe` / `deew-gui-macos.zip` from [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases) and put it in the same folder as the CLI binary (it looks for `deew` next to itself, `deew.exe` on Windows)
-- on Linux make the binaries executable: `chmod +x deew deew-gui`
-- on macOS unzip `deew-gui-macos.zip`. Either keep `deew-gui.app` in the deew folder, next to `deew-macos` (portable; `chmod +x deew-macos`), or put it in Applications: then the CLI, `config.toml`, `dee/` and the tools live in `~/Library/Application Support/deew/` and Utilities → Update and install all downloads the CLI there. The app does not contain the CLI, see [Where deew looks for the programs](https://github.com/pcrlnd/deew/blob/main/install_build.md#where-deew-looks-for-the-programs). The app is not signed: on the first launch use System Settings → Privacy & Security → "Open Anyway", or run `xattr -dr com.apple.quarantine deew-gui.app`
-- Linux needs the WebKitGTK runtime: `libwebkit2gtk-4.1-0` (Debian/Ubuntu), `webkit2gtk4.1` (Fedora), `webkit2gtk-4.1` (Arch)
-- Windows 10/11 already include the needed `WebView2` runtime
-- the GUI has its own version number, independent from the CLI
-- build from source: `cd gui && npm install && npm run tauri build -- --no-bundle` (the binary will be in `gui/target/release/`), for development use `npm run tauri dev`
-- more details (development, web mode, security notes): [GUI readme](https://github.com/pcrlnd/deew/blob/main/gui/README.md)
+## Building
+### deew CLI (Windows/Linux/macOS):
+- install Rust if you don't have it already: [https://rustup.rs](https://rustup.rs)
+- `cargo install deew`
 
-## Web UI
-- `deew-web` is the GUI in your browser, can be handy for a headless server (no WebKit needed)
-- download `deew-web` / `deew-web.exe` / `deew-web-macos` from [https://github.com/pcrlnd/deew/releases](https://github.com/pcrlnd/deew/releases) and put it next to the CLI binary, 
-- on Linux/macOS run `chmod +x deew-web` (`chmod +x deew-web-macos` on macOS)
-- run it and open [http://127.0.0.1:8765](http://127.0.0.1:8765), use `--host 0.0.0.0` to make it reachable from other machines
-- login: run the `deew-web --hash-password` command and add it to `[gui_web.web_users]` in your `config.toml` as `name = 'hash'` (see [config.md](https://github.com/pcrlnd/deew/blob/main/config.md))
-- build from source: `cd gui && npm install && npm run build && cargo build -p deew-web --release` (the binary will be in `gui/target/release/`)
+### GUI:
+- `cd gui && npm install && npm run tauri build -- --no-bundle` (the binary will be in `gui/target/release/`), for development use `npm run tauri dev`
+
+### Web UI:
+- `cd gui && npm install && npm run build && cargo build -p deew-web --release` (the binary will be in `gui/target/release/`)

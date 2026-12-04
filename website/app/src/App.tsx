@@ -160,12 +160,21 @@ export default function App() {
                     {f.link && (
                       <>
                         {" "}
-                        <Link
-                          className="font-medium text-primary underline underline-offset-4 dark:text-blue-400"
-                          href={f.link.href}
-                        >
-                          {f.link.label}
-                        </Link>
+                        {/^https?:/.test(f.link.href) ? (
+                          <ExternalLink
+                            className="font-medium text-primary underline underline-offset-4 dark:text-blue-400"
+                            href={f.link.href}
+                          >
+                            {f.link.label}
+                          </ExternalLink>
+                        ) : (
+                          <Link
+                            className="font-medium text-primary underline underline-offset-4 dark:text-blue-400"
+                            href={f.link.href}
+                          >
+                            {f.link.label}
+                          </Link>
+                        )}
                       </>
                     )}
                   </p>
