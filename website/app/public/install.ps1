@@ -3,7 +3,7 @@
 #   irm https://deew.app/install.ps1 | iex
 #
 # Always installs the CLI (deew.exe). Asks whether to also install the GUI
-# and the Web UI (without a console for questions only the CLI is installed,
+# and the Web UI, as one question (without a console for questions only the CLI is installed,
 # unless an option below says otherwise).
 #
 # Downloads the latest GitHub release and verifies the SHA-256 of every file.
@@ -121,7 +121,7 @@ try {
 } catch { }
 
 # Segments are @(text, style) pairs; styles: plain, cyan, bold-cyan, yellow,
-# bold-yellow, green, gray, error.
+# bold-yellow, bold-magenta, red, green, gray, error.
 function Get-Ansi([string]$Style) {
     $e = $script:Esc
     switch ($Style) {
@@ -129,6 +129,8 @@ function Get-Ansi([string]$Style) {
         'bold-cyan'   { return "$e[1;36m" }
         'yellow'      { return "$e[33m" }
         'bold-yellow' { return "$e[1;33m" }
+        'bold-magenta' { return "$e[1;35m" }
+        'red'         { return "$e[31m" }
         'green'       { return "$e[32m" }
         'gray'        { return "$e[38;5;240m" }
         'error'       { return "$e[38;5;231;41m" }
@@ -151,6 +153,8 @@ function Write-Segments($Segments, [switch]$NoNewline) {
                 'bold-cyan'   { Write-Host $text -NoNewline -ForegroundColor Cyan }
                 'yellow'      { Write-Host $text -NoNewline -ForegroundColor Yellow }
                 'bold-yellow' { Write-Host $text -NoNewline -ForegroundColor Yellow }
+                'bold-magenta' { Write-Host $text -NoNewline -ForegroundColor Magenta }
+                'red'         { Write-Host $text -NoNewline -ForegroundColor Red }
                 'green'       { Write-Host $text -NoNewline -ForegroundColor Green }
                 'gray'        { Write-Host $text -NoNewline -ForegroundColor DarkGray }
                 'error'       { Write-Host $text -NoNewline -ForegroundColor White -BackgroundColor DarkRed }
@@ -171,9 +175,17 @@ function Write-Detail([string]$Label, [string]$Value) {
     Write-Segments @(@("  $Label", 'gray'), @($Value, 'bold-yellow'))
 }
 
-function Read-YesNo([string]$Question) {
-    $a = Read-Host "$Question [y/N]"
-    return ($a -match '^\s*(y|yes)\s*$')
+# Like deew: "Question [y/n]: ", no default, asks again until y/yes or n/no.
+# $Question is a list of segments (see Write-Segments).
+function Read-YesNo($Question) {
+    while ($true) {
+        Write-Segments (@($Question) + @(@(' ', 'plain'), @('[y/n]', 'bold-magenta'), @(': ', 'plain'))) -NoNewline
+        $a = [Console]::ReadLine()
+        if ($null -eq $a) { Write-Host ''; throw 'No answer (input closed).' }
+        if ($a -match '^\s*(y|yes)\s*$') { return $true }
+        if ($a -match '^\s*(n|no)\s*$') { return $false }
+        Write-Segments @(, @('Please enter Y or N', 'red'))
+    }
 }
 
 # deew logo 1 (src/data.rs LOGOS[0]) rendered to ANSI by deew's own renderer,
@@ -186,6 +198,7 @@ function Write-Logo {
     try {
         $logo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($script:LogoB64))
         Write-Host $logo.TrimEnd("`n")
+        Write-Host ''
     } catch { }
 }
 
@@ -215,11 +228,10 @@ function Invoke-Install {
     $canAsk = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
     if (-not $explicit) {
         if ($canAsk) {
-            Write-Host 'deew CLI will be installed.'
-            $wantGui = Read-YesNo 'Also install the GUI?'
-            $wantWeb = Read-YesNo 'Also install the Web UI?'
+            Write-Segments @(@('deew ', 'plain'), @('CLI', 'bold-cyan'), @(' will be installed.', 'plain'))
+            if (Read-YesNo @(@('Also install the ', 'plain'), @('GUI', 'bold-magenta'), @(' and the ', 'plain'), @('Web UI', 'bold-magenta'), @('?', 'plain'))) { $wantGui = $true; $wantWeb = $true }
         } else {
-            Write-Host 'No console for questions: installing the CLI only (use -All, -Gui or -Web for more).'
+            Write-Segments @(@('No console for questions: installing the ', 'plain'), @('CLI', 'bold-cyan'), @(' only (use -All, -Gui or -Web for more).', 'plain'))
         }
     }
 
@@ -244,12 +256,14 @@ function Invoke-Install {
             $digest = [string]$asset.digest
             if ($digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw "Release $tag lists no SHA-256 digest for '$n'." }
             $want = $Matches[1]
-            Write-Step 'Downloading' $n
+            Write-Segments @(@('==>', 'gray'), @(' Downloading ', 'plain'), @($n, 'bold-yellow')) -NoNewline
             $file = Join-Path $tmp $n
-            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $file -UseBasicParsing -Headers @{ 'User-Agent' = 'deew-installer' }
+            try {
+                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $file -UseBasicParsing -Headers @{ 'User-Agent' = 'deew-installer' }
+            } catch { Write-Host ''; throw }
             $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
-            if ($got -ine $want) { throw "SHA-256 mismatch for $n (expected $want, got $got); nothing was installed from it." }
-            Write-Segments @(, @('SHA-256 verified', 'green'))
+            if ($got -ine $want) { Write-Host ''; throw "SHA-256 mismatch for $n (expected $want, got $got); nothing was installed from it." }
+            Write-Segments @(@(' (', 'plain'), @('SHA-256 verified', 'green'), @(')', 'plain'))
         }
 
         Write-Step 'Installing into' $installDir
@@ -270,15 +284,15 @@ function Invoke-Install {
     }
 
     # ---- PATH ---------------------------------------------------------------
-    $pathNote = ''
+    $pathSegs = @()
     if ($skipPath) {
-        $pathNote = 'PATH left unchanged.'
+        $pathSegs = @(@('PATH', 'bold-yellow'), @(' left unchanged.', 'plain'))
     } else {
         if (Add-DirToRegistryPath 'HKCU:\Environment' $installDir) {
             Send-EnvironmentChange
-            $pathNote = "Added $installDir to the user PATH. Open a new terminal to use it."
+            $pathSegs = @(@('Added ', 'plain'), @($installDir, 'bold-yellow'), @(' to the user ', 'plain'), @('PATH', 'bold-yellow'), @('. Open a new terminal to use it.', 'plain'))
         } else {
-            $pathNote = "$installDir is already on the user PATH."
+            $pathSegs = @(@($installDir, 'bold-yellow'), @(' is already on the user ', 'plain'), @('PATH', 'bold-yellow'), @('.', 'plain'))
         }
         $newSession = Get-PathWithDir $env:Path $installDir
         if ($null -ne $newSession) { $env:Path = $newSession }
@@ -289,7 +303,7 @@ function Invoke-Install {
     if ($wantGui -and -not $skipShortcut) {
         $make = $false
         if ($All.IsPresent -or $explicit) { $make = $true }
-        elseif ($canAsk) { $make = Read-YesNo 'Create a Desktop shortcut for the GUI?' }
+        elseif ($canAsk) { $make = Read-YesNo @(@('Create a Desktop shortcut for the ', 'plain'), @('GUI', 'bold-magenta'), @('?', 'plain')) }
         if ($make) {
             $desktop = [Environment]::GetFolderPath('Desktop')
             if ($desktop -and (Test-Path -LiteralPath $desktop)) {
@@ -303,15 +317,20 @@ function Invoke-Install {
     # ---- summary ------------------------------------------------------------
     Write-Host ''
     Write-Segments @(, @("deew $tag installed.", 'green'))
-    Write-Detail 'Files:    ' ($names -join ', ')
+    $fileSegs = @(, @('  Files:    ', 'gray'))
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        if ($i -gt 0) { $fileSegs += , @(', ', 'plain') }
+        $fileSegs += , @($names[$i], 'bold-yellow')
+    }
+    Write-Segments $fileSegs
     Write-Detail 'Folder:   ' $installDir
-    Write-Detail 'PATH:     ' $pathNote
+    Write-Segments (@(, @('  PATH:     ', 'gray')) + $pathSegs)
     if ($shortcutNote) { Write-Detail 'Shortcut: ' $shortcutNote }
     Write-Host ''
     Write-Host 'Next steps:'
-    Write-Segments @(@('  1. Download the tools (everything except DEE):  ', 'plain'), @('deew -gt', 'bold-cyan'))
+    Write-Segments @(@('  1. Download the tools (everything except DEE): ', 'plain'), @('deew -gt', 'bold-cyan'))
     Write-Host "  2. DEE must be installed separately: $InstallDoc"
-    if ($wantWeb) { Write-Segments @(@('  Web UI: ', 'plain'), @('deew-web', 'bold-cyan')) }
+    if ($wantWeb) { Write-Segments @(@('  ', 'plain'), @('Web UI', 'bold-magenta'), @(': ', 'plain'), @('deew-web', 'bold-cyan')) }
 }
 
 $isFile = [bool]$PSCommandPath

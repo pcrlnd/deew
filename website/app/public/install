@@ -5,8 +5,8 @@
 #   curl -fsSL https://deew.app/install | sh -s -- --all
 #
 # Always installs the CLI (deew). Asks whether to also install the GUI and the
-# Web UI (answers are read from the terminal; without a terminal only the CLI
-# is installed unless a flag says otherwise).
+# Web UI, as one question (answers are read from the terminal; without a
+# terminal only the CLI is installed unless a flag says otherwise).
 #
 # Downloads the latest GitHub release and verifies the SHA-256 of every file.
 #
@@ -36,18 +36,18 @@ INSTALL_DOC="https://github.com/$REPO/blob/main/install_build.md"
 
 # Colors follow deew itself: none when NO_COLOR is set or the stream is not a
 # terminal. Palette: bold cyan = deew/commands, bold yellow = file names and
-# paths, green = success, grey (color 240) = details, white on red = ERROR.
+# paths, bold magenta = GUI/Web UI, green = success, grey (color 240) = details, white on red = ERROR.
 ESC=$(printf '\033')
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     C_0="$ESC[0m"; C_BC="$ESC[1;36m"; C_BY="$ESC[1;33m"
-    C_G="$ESC[32m"; C_D="$ESC[38;5;240m"
+    C_G="$ESC[32m"; C_D="$ESC[38;5;240m"; C_M="$ESC[1;35m"; C_R="$ESC[31m"
 else
-    C_0=''; C_BC=''; C_BY=''; C_G=''; C_D=''
+    C_0=''; C_BC=''; C_BY=''; C_G=''; C_D=''; C_M=''; C_R=''
 fi
 if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
-    E_0="$ESC[0m"; E_BY="$ESC[1;33m"; E_Y="$ESC[33m"; E_ERR="$ESC[38;5;231;41m"
+    E_0="$ESC[0m"; E_BY="$ESC[1;33m"; E_BC="$ESC[1;36m"; E_BM="$ESC[1;35m"; E_Y="$ESC[33m"; E_ERR="$ESC[38;5;231;41m"
 else
-    E_0=''; E_BY=''; E_Y=''; E_ERR=''
+    E_0=''; E_BY=''; E_BC=''; E_BM=''; E_Y=''; E_ERR=''
 fi
 
 # deew logo 1 (src/data.rs LOGOS[0]) rendered to ANSI by deew's own renderer,
@@ -95,7 +95,7 @@ print_logo() {
     logo=$(printf '%s' "$LOGO_B64" | base64 --decode 2>/dev/null) ||
     logo=$(printf '%s' "$LOGO_B64" | openssl base64 -d -A 2>/dev/null) ||
     logo=''
-    [ -z "$logo" ] || printf '%s\n' "$logo"
+    [ -z "$logo" ] || { printf '%s\n' "$logo"; printf '\n'; }
 }
 
 print_logo
@@ -146,7 +146,7 @@ else
 fi
 
 if [ "$PLATFORM" = macos ] && [ "$WANT_GUI" = 1 ]; then
-    command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the GUI app)"
+    command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the ${E_BM}GUI${E_0} app)"
 fi
 
 # fetch URL FILE
@@ -179,27 +179,37 @@ trap 'exit 143' TERM HUP
 HAVE_TTY=0
 if ( : </dev/tty ) 2>/dev/null; then HAVE_TTY=1; fi
 
-# ask QUESTION -> 0 for yes, 1 for no (default no)
+# ask QUESTION -> 0 for yes, 1 for no. Like deew: no default, asks again until
+# the answer is y/yes or n/no (any case).
 ask() {
-    printf '%s [y/N] ' "$1" >/dev/tty
-    ans=''
-    read -r ans </dev/tty || ans=''
-    case "$ans" in y|Y|yes|YES|Yes) return 0 ;; *) return 1 ;; esac
+    while :; do
+        printf '%s %s[y/n]%s: ' "$1" "$C_M" "$C_0" >/dev/tty
+        ans=''
+        if ! read -r ans </dev/tty; then
+            printf '\n' >/dev/tty
+            die "no answer (input closed)"
+        fi
+        ans=$(printf '%s' "$ans" | tr '[:upper:]' '[:lower:]' | tr -d ' \t\r')
+        case "$ans" in
+            y|yes) return 0 ;;
+            n|no) return 1 ;;
+        esac
+        printf '%sPlease enter Y or N%s\n' "$C_R" "$C_0" >/dev/tty
+    done
 }
 
 if [ "$EXPLICIT" = 0 ]; then
     if [ "$HAVE_TTY" = 1 ]; then
-        say "deew CLI will be installed."
-        if ask "Also install the GUI?"; then WANT_GUI=1; fi
-        if ask "Also install the Web UI?"; then WANT_WEB=1; fi
+        say "deew ${C_BC}CLI$C_0 will be installed."
+        if ask "Also install the ${C_M}GUI$C_0 and the ${C_M}Web UI$C_0?"; then WANT_GUI=1; WANT_WEB=1; fi
     else
-        say "No terminal for questions: installing the CLI only (use --all, --gui or --web for more)."
+        say "No terminal for questions: installing the ${C_BC}CLI$C_0 only (use --all, --gui or --web for more)."
     fi
 fi
 
 # macOS GUI needs ditto; re-check when it was chosen by the questions
 if [ "$PLATFORM" = macos ] && [ "$WANT_GUI" = 1 ]; then
-    command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the GUI app)"
+    command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the ${E_BM}GUI${E_0} app)"
 fi
 
 # ---- release info ----------------------------------------------------------
@@ -231,13 +241,14 @@ download() {
     url=${info% *}
     want=${info##* }
     [ -n "$want" ] && [ "$want" != "$url" ] || die "release $TAG lists no SHA-256 digest for '$1'"
-    step "Downloading $C_BY$1$C_0"
-    fetch "$url" "$TMP/$1" || die "download failed: $url"
+    printf '%s==>%s Downloading %s%s%s' "$C_D" "$C_0" "$C_BY" "$1" "$C_0"
+    fetch "$url" "$TMP/$1" || { printf '\n'; die "download failed: $url"; }
     got=$(sha256_of "$TMP/$1")
     if [ "$got" != "$want" ]; then
+        printf '\n'
         die "SHA-256 mismatch for $E_BY$1$E_0 (expected $want, got $got); nothing was installed from it"
     fi
-    ok "SHA-256 verified"
+    printf ' (%sSHA-256 verified%s)\n' "$C_G" "$C_0"
 }
 
 # ---- download everything first, install after ------------------------------
@@ -301,7 +312,7 @@ sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
 add_to_path() {
     case ":$PATH:" in
-        *":$DIR:"*) PATH_NOTE="$DIR is already on PATH."; return 0 ;;
+        *":$DIR:"*) PATH_NOTE="$C_BY$DIR$C_0 is already on ${C_BY}PATH$C_0."; return 0 ;;
     esac
     shname=$(basename "${SHELL:-sh}")
     rc_fish=0
@@ -332,7 +343,7 @@ add_to_path() {
         fi
         printf '%s\n' "$MARK_END"
     } >>"$rc"
-    PATH_NOTE="Added $DIR to PATH in $rc."
+    PATH_NOTE="Added $C_BY$DIR$C_0 to ${C_BY}PATH$C_0 in $C_BY$rc$C_0."
     if [ "$rc_fish" = 1 ]; then
         PATH_NOTE="$PATH_NOTE Open a new terminal, or run: set -gx PATH $qdir \$PATH"
     else
@@ -341,7 +352,7 @@ add_to_path() {
 }
 
 if [ "$NO_PATH" = 1 ]; then
-    PATH_NOTE="PATH left unchanged (--no-path)."
+    PATH_NOTE="${C_BY}PATH$C_0 left unchanged (--no-path)."
 else
     add_to_path
 fi
@@ -353,14 +364,15 @@ lbl() { printf '  %s%s%s%s%s\n' "$C_D" "$1" "$C_0" "$C_BY$2" "$C_0"; }
 
 say ""
 printf '%sdeew %s installed.%s\n' "$C_G" "$TAG" "$C_0"
-lbl "Files:  " "$INSTALLED"
+FILES=$(printf '%s' "$INSTALLED" | sed "s/, /$C_0, $C_BY/g")
+lbl "Files:  " "$FILES"
 lbl "Folder: " "$DIR"
-[ -z "$GUI_WHERE" ] || lbl "GUI:    " "$GUI_WHERE"
-lbl "PATH:   " "$PATH_NOTE"
+[ -z "$GUI_WHERE" ] || printf '  %sGUI%s%s:    %s%s%s%s\n' "$C_M" "$C_0" "$C_D" "$C_0" "$C_BY" "$GUI_WHERE" "$C_0"
+printf '  %sPATH:   %s%s\n' "$C_D" "$C_0" "$PATH_NOTE"
 say ""
 say "Next steps:"
-say "  1. Download the tools (everything except DEE):  $C_BC$CLI_CMD -gt$C_0"
+say "  1. Download the tools (everything except DEE): $C_BC$CLI_CMD -gt$C_0"
 say "  2. DEE must be installed separately: $INSTALL_DOC"
 if [ "$WANT_WEB" = 1 ]; then
-    say "  Web UI: $C_BC$WEB_CMD$C_0"
+    say "  ${C_M}Web UI$C_0: $C_BC$WEB_CMD$C_0"
 fi
