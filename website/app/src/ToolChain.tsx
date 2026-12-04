@@ -2568,7 +2568,7 @@ export default function ToolChain() {
             </div>
           </section>
           <footer>
-            Built from the deew source on 2026-11-21 ({__DEEW_VERSION__}):
+            Built from the deew source on 2026-12-04 ({__DEEW_VERSION__}):
             src/commands.rs, src/probe.rs, src/pipeline.rs, src/encode.rs,
             src/plan.rs, src/master.rs, src/pipe.rs, src/awake.rs,
             src/config.rs. Tool lookup: next to deew (DEE in the{" "}
