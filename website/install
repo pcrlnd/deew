@@ -276,12 +276,13 @@ if [ "$WANT_WEB" = 1 ]; then
     INSTALLED="$INSTALLED, $WEB_ASSET"
 fi
 
-GUI_WHERE=''
+GUI_IN_DIR=0
+GUI_APPS=''
 if [ "$WANT_GUI" = 1 ]; then
     if [ "$PLATFORM" = linux ]; then
         put_bin "$GUI_ASSET"
         INSTALLED="$INSTALLED, $GUI_ASSET"
-        GUI_WHERE="$DIR/$GUI_ASSET"
+        GUI_IN_DIR=1
     else
         mkdir -p "$TMP/gui"
         ditto -x -k "$TMP/$GUI_ASSET" "$TMP/gui" || die "could not unpack $GUI_ASSET"
@@ -297,7 +298,7 @@ if [ "$WANT_GUI" = 1 ]; then
         rm -rf "${APPS:?}/$APP_NAME"
         ditto "$APP" "$APPS/$APP_NAME" || die "could not copy the app into $APPS"
         INSTALLED="$INSTALLED, $APP_NAME"
-        GUI_WHERE="$APPS/$APP_NAME"
+        GUI_APPS=$APPS
     fi
 fi
 
@@ -366,8 +367,12 @@ say ""
 printf '%sdeew %s installed.%s\n' "$C_G" "$TAG" "$C_0"
 FILES=$(printf '%s' "$INSTALLED" | sed "s/, /$C_0, $C_BY/g")
 lbl "Files:  " "$FILES"
-lbl "Folder: " "$DIR"
-[ -z "$GUI_WHERE" ] || printf '  %sGUI%s%s:    %s%s%s%s\n' "$C_M" "$C_0" "$C_D" "$C_0" "$C_BY" "$GUI_WHERE" "$C_0"
+# Folder: each install folder with the components installed there
+COMPS="${C_BC}CLI$C_0"
+[ "$GUI_IN_DIR" = 0 ] || COMPS="$COMPS, ${C_M}GUI$C_0"
+[ "$WANT_WEB" = 0 ] || COMPS="$COMPS, ${C_M}Web UI$C_0"
+printf '  %sFolder: %s%s%s%s (%s)\n' "$C_D" "$C_0" "$C_BY" "$DIR" "$C_0" "$COMPS"
+[ -z "$GUI_APPS" ] || printf '          %s%s%s (%sGUI%s)\n' "$C_BY" "$GUI_APPS" "$C_0" "$C_M" "$C_0"
 printf '  %sPATH:   %s%s\n' "$C_D" "$C_0" "$PATH_NOTE"
 say ""
 say "Next steps:"

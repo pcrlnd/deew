@@ -323,7 +323,16 @@ function Invoke-Install {
         $fileSegs += , @($names[$i], 'bold-yellow')
     }
     Write-Segments $fileSegs
-    Write-Detail 'Folder:   ' $installDir
+    $comps = @(, @('CLI', 'bold-cyan'))
+    if ($wantGui) { $comps += , @('GUI', 'bold-magenta') }
+    if ($wantWeb) { $comps += , @('Web UI', 'bold-magenta') }
+    $folderSegs = @(@('  Folder:   ', 'gray'), @($installDir, 'bold-yellow'), @(' (', 'plain'))
+    for ($i = 0; $i -lt $comps.Count; $i++) {
+        if ($i -gt 0) { $folderSegs += , @(', ', 'plain') }
+        $folderSegs += , $comps[$i]
+    }
+    $folderSegs += , @(')', 'plain')
+    Write-Segments $folderSegs
     Write-Segments (@(, @('  PATH:     ', 'gray')) + $pathSegs)
     if ($shortcutNote) { Write-Detail 'Shortcut: ' $shortcutNote }
     Write-Host ''
