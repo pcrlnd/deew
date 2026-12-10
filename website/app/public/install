@@ -23,7 +23,9 @@
 #   -h, --help     show this help
 #
 # Install folders:
-#   Linux: $HOME/.local/share/deew
+#   Linux: $HOME/.local/share/deew; with the GUI also an application menu entry
+#          ($HOME/.local/share/applications/deew-gui.desktop and its icon under
+#          $HOME/.local/share/icons)
 #   macOS: $HOME/Library/Application Support/deew; the GUI app goes to
 #          /Applications, or $HOME/Applications when that is not writable
 #
@@ -35,6 +37,7 @@ set -eu
 REPO="pcrlnd/deew"
 API="https://api.github.com/repos/$REPO/releases/latest"
 INSTALL_DOC="https://github.com/$REPO/blob/main/install_build.md"
+ICON_URL="https://raw.githubusercontent.com/$REPO/main/logo/icon-256.png"
 
 # Colors follow deew itself: none when NO_COLOR is set or the stream is not a
 # terminal. Palette: bold cyan = deew/commands, bold yellow = file names and
@@ -337,11 +340,37 @@ fi
 
 GUI_IN_DIR=0
 GUI_APPS=''
+MENU_NOTE=''
 if [ "$WANT_GUI" = 1 ]; then
     if [ "$PLATFORM" = linux ]; then
         put_bin "$GUI_ASSET"
         INSTALLED="$INSTALLED, $GUI_ASSET"
         GUI_IN_DIR=1
+        # application menu entry (icon only if it can be downloaded); a failure
+        # here never aborts the install
+        APPS_DIR="$HOME/.local/share/applications"
+        ICON_LINE=''
+        ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+        if mkdir -p "$ICON_DIR" 2>/dev/null && fetch_spin "$ICON_URL" "$TMP/icon.png" 2>/dev/null \
+            && cp "$TMP/icon.png" "$ICON_DIR/deew-gui.png" 2>/dev/null; then
+            ICON_LINE='Icon=deew-gui'
+        fi
+        if mkdir -p "$APPS_DIR" 2>/dev/null; then
+            {
+                printf '[Desktop Entry]\n'
+                printf 'Type=Application\n'
+                printf 'Name=deew\n'
+                printf 'Comment=Dolby Encoding Engine Wrapper\n'
+                printf 'Exec="%s"\n' "$DIR/$GUI_ASSET"
+                printf 'Terminal=false\n'
+                printf 'Categories=AudioVideo;Audio;\n'
+                printf 'StartupWMClass=deew-gui\n'
+                [ -z "$ICON_LINE" ] || printf '%s\n' "$ICON_LINE"
+            } >"$APPS_DIR/deew-gui.desktop" 2>/dev/null || MENU_NOTE="could not write $APPS_DIR/deew-gui.desktop"
+            command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+        else
+            MENU_NOTE="could not create $APPS_DIR"
+        fi
     else
         mkdir -p "$TMP/gui"
         ditto -x -k "$TMP/$GUI_ASSET" "$TMP/gui" || die "could not unpack $GUI_ASSET"
@@ -433,6 +462,7 @@ COMPS="${C_BC}CLI$C_0"
 printf '  %sFolder: %s%s%s%s (%s)\n' "$C_D" "$C_0" "$C_BY" "$DIR" "$C_0" "$COMPS"
 [ -z "$GUI_APPS" ] || printf '          %s%s%s (%sGUI%s)\n' "$C_BY" "$GUI_APPS" "$C_0" "$C_M" "$C_0"
 printf '  %sPATH:   %s%s\n' "$C_D" "$C_0" "$PATH_NOTE"
+[ -z "$MENU_NOTE" ] || printf '  %sMenu:   %s%s\n' "$C_D" "$C_0" "$MENU_NOTE"
 if [ "$PLATFORM" = linux ] && [ "$WANT_GUI" = 1 ]; then
     say "  For the ${C_M}GUI$C_0 the WebKitGTK runtime is needed: ${C_BY}libwebkit2gtk-4.1-0$C_0 - Debian/Ubuntu, ${C_BY}webkit2gtk4.1$C_0 - Fedora, ${C_BY}webkit2gtk-4.1$C_0 - Arch"
 fi
