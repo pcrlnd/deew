@@ -19,7 +19,7 @@
 #   -Gui      DEEW_INSTALL_GUI=1       also install the GUI, no questions
 #   -Web      DEEW_INSTALL_WEB=1       also install the Web UI, no questions
 #   -NoPath   DEEW_NO_PATH=1           do not change the user PATH
-#   -NoShortcut DEEW_NO_SHORTCUT=1     never create the Desktop and Start Menu shortcuts
+#   -NoShortcut DEEW_NO_SHORTCUT=1     the GUI gets Desktop and Start Menu shortcuts; this skips them
 #   -Dir DIR  DEEW_INSTALL_DIR=DIR     install into DIR (for testing)
 #
 # Example:  .\install.ps1 -All -NoPath -Dir C:\temp\deew
@@ -288,12 +288,8 @@ function Invoke-Install {
         }
     }
 
-    # the Desktop and Start Menu shortcut question is asked now; the shortcut is made after the install
-    $makeShortcut = $false
-    if ($wantGui -and -not $skipShortcut) {
-        if ($explicit) { $makeShortcut = $true }
-        elseif ($canAsk) { $makeShortcut = Read-YesNo @(@('Create Desktop and Start Menu shortcuts for the ', 'plain'), @('GUI', 'bold-magenta'), @('?', 'plain')) }
-    }
+    # the GUI always gets Desktop and Start Menu shortcuts (made after the install) unless -NoShortcut
+    $makeShortcut = $wantGui -and -not $skipShortcut
 
     # ---- release ------------------------------------------------------------
     $release = Invoke-RestMethod -Uri $Api -Headers @{ 'User-Agent' = 'deew-installer' } -UseBasicParsing

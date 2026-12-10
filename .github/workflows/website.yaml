@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      - "install/**"
       - ".github/workflows/website.yaml"
   workflow_dispatch:
 
@@ -23,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      - name: Add the install scripts
+        run: cp install/install install/install.ps1 website/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: website
