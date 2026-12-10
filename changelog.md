@@ -1,3 +1,6 @@
+# deew 5.8.1 - 2026.12.10.:
+- `-gt`: ffmpeg comes from the `latest` release of [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (the repo moved from BtbN), the newest release there holds only autobuilds with names `-gt` couldn't use
+
 # deew 5.8.0 - 2026.12.03.:
 - new config layout (`config_version = 2`, the file has short comments, the details are in [config.md](https://github.com/pcrlnd/deew/blob/main/config.md)):
   - `[defaults]` holds everything an option can override for one run: `pipe`, `max_instances`, `temp_path`, the output (`output_path`, `output_to_input`, `output_template`), the modes (`ddp_mode`, `ddp_atmos_mode`, `ac4_ims_mode`), the filters and the truehdd options

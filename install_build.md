@@ -32,7 +32,7 @@ With `deew-gui.app` in `/Applications` (or `~/Applications`) the deew folder is 
 
 `deew -v` shows what it found and where.
 
-`deew -gt` / `deew --get-tools` downloads everything except DEE next to deew: ffmpeg, ffprobe, truehdd, harletty and dee_shim, only what is missing or out of date: it shows each tool's installed and latest version and what it does, and a tool found only in the PATH counts as not installed (ffmpeg is the latest stable GPL build from [BtbN](https://github.com/BtbN/FFmpeg-Builds) on Windows/Linux and from [martin-riedl.de](https://ffmpeg.martin-riedl.de/) on macOS). DEE can't be downloaded, install it by hand (see below).
+`deew -gt` / `deew --get-tools` downloads everything except DEE next to deew: ffmpeg, ffprobe, truehdd, harletty and dee_shim, only what is missing or out of date: it shows each tool's installed and latest version and what it does, and a tool found only in the PATH counts as not installed (ffmpeg is the latest stable GPL build from [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) on Windows/Linux and from [martin-riedl.de](https://ffmpeg.martin-riedl.de/) on macOS). DEE can't be downloaded, install it by hand (see below).
 
 `deew -u` / `deew --update` updates deew, and deew-gui and deew-web if they are next to it, to the latest release (it shows what will change and asks first, `-np` skips the question). `deew -u all` also installs the missing ones. On macOS it also finds deew-gui.app in /Applications (or ~/Applications).
 

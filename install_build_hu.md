@@ -32,7 +32,7 @@ Ha a `deew-gui.app` az `/Applications` (vagy a `~/Applications`) mappában van, 
 
 A `deew -v` megmutatja, mit talált meg és hol.
 
-A `deew -gt` / `deew --get-tools` a DEE kivételével mindent letölt a deew mellé: az ffmpeg-et, az ffprobe-ot, a truehdd-t és a dee_shim-et (az ffmpeg a legújabb stabil GPL build, Windowson/Linuxon a [BtbN](https://github.com/BtbN/FFmpeg-Builds)-től, macOS-en a [martin-riedl.de](https://ffmpeg.martin-riedl.de/)-ről). A DEE nem tölthető le, azt kézzel kell telepíteni (lásd lent).
+A `deew -gt` / `deew --get-tools` a DEE kivételével mindent letölt a deew mellé: az ffmpeg-et, az ffprobe-ot, a truehdd-t és a dee_shim-et (az ffmpeg a legújabb stabil GPL build, Windowson/Linuxon az [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds)-től, macOS-en a [martin-riedl.de](https://ffmpeg.martin-riedl.de/)-ről). A DEE nem tölthető le, azt kézzel kell telepíteni (lásd lent).
 
 A `deew -u` / `deew --update` a legújabb kiadásra frissíti a deew-t, valamint a deew-gui-t és a deew-web-et, ha ott vannak mellette (megmutatja, mi változik, és előbb rákérdez, az `-np` kihagyja a kérdést). A `deew -u all` a hiányzókat is telepíti. macOS-en a deew-gui.app-ot az /Applications (vagy a ~/Applications) mappában is megtalálja.
 

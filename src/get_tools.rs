@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use ureq::ResponseExt;
 
 const GITHUB_API: &str = "https://api.github.com/repos";
-const BTBN_REPO: &str = "BtbN/FFmpeg-Builds";
+const FFMPEG_BUILDS_REPO: &str = "FFmpeg-Builds/FFmpeg-Builds";
 const TRUEHDD_REPO: &str = "truehdd/truehdd";
 // The fork carries Auro-3D from PCM, the universal macOS build and the crate
 // version in `--version` (PRs to harletty/harletty-bridge); switch back once
@@ -473,17 +473,36 @@ pub(crate) struct Release {
 }
 
 fn release_assets(agent: &ureq::Agent, repo: &str) -> Result<Vec<Asset>, String> {
-    latest_release(agent, repo).map(|r| r.assets)
+    tagged_release(agent, repo, "latest").map(|r| r.assets)
 }
 
 pub(crate) fn latest_release(agent: &ureq::Agent, repo: &str) -> Result<Release, String> {
-    let text = get_text(agent, &format!("{GITHUB_API}/{repo}/releases/latest"))
-        .map_err(|e| format!("cannot read the latest release of {repo}: {e}"))?;
+    release(
+        agent,
+        repo,
+        "latest",
+        &format!("the latest release of {repo}"),
+    )
+}
+
+/// The release with the given tag (not GitHub's "latest" release).
+fn tagged_release(agent: &ureq::Agent, repo: &str, tag: &str) -> Result<Release, String> {
+    release(
+        agent,
+        repo,
+        &format!("tags/{tag}"),
+        &format!("the `{tag}` release of {repo}"),
+    )
+}
+
+fn release(agent: &ureq::Agent, repo: &str, path: &str, what: &str) -> Result<Release, String> {
+    let text = get_text(agent, &format!("{GITHUB_API}/{repo}/releases/{path}"))
+        .map_err(|e| format!("cannot read {what}: {e}"))?;
     let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let assets = json
         .get("assets")
         .and_then(|a| a.as_array())
-        .ok_or_else(|| format!("the latest release of {repo} has no assets"))?;
+        .ok_or_else(|| format!("{what} has no assets"))?;
     let field =
         |a: &serde_json::Value, key: &str| a.get(key).and_then(|v| v.as_str()).map(str::to_string);
     let assets = assets
@@ -1020,14 +1039,14 @@ enum Source {
         /// empty means only that exact version counts as up to date.
         version_suffix: &'static str,
     },
-    /// BtbN's ffmpeg builds.
+    /// The ffmpeg builds of FFmpeg-Builds.
     Btbn { tag: Option<&'static str> },
     /// A fixed URL (the final URL has the checksum next to it).
     Url(Option<String>),
 }
 
 impl Source {
-    /// How many numbers of the versions are compared: ffmpeg's BtbN builds
+    /// How many numbers of the versions are compared: ffmpeg's FFmpeg-Builds builds
     /// are named by the branch (`n9.0`) but are 9.0.x.
     fn depth(&self) -> usize {
         if matches!(self, Source::Btbn { .. }) {
@@ -1134,10 +1153,10 @@ fn resolve(agent: &ureq::Agent, source: &Source, platform: Platform) -> Result<R
         }
         Source::Btbn { tag } => {
             let tag = tag.ok_or_else(unsupported)?;
-            let assets = release_assets(agent, BTBN_REPO)?;
+            let assets = release_assets(agent, FFMPEG_BUILDS_REPO)?;
             let names: Vec<&str> = assets.iter().map(|a| a.name.as_str()).collect();
             let name = pick_btbn(&names, tag).ok_or_else(|| {
-                format!("no stable {tag} GPL build in the latest {BTBN_REPO} release")
+                format!("no stable {tag} GPL build in the `latest` release of {FFMPEG_BUILDS_REPO}")
             })?;
             let asset = assets
                 .iter()
@@ -1627,7 +1646,7 @@ mod tests {
 
     #[test]
     fn ffmpeg_builds_compare_major_and_minor() {
-        // the `n9.0` BtbN builds are 9.0.x
+        // the `n9.0` FFmpeg-Builds builds are 9.0.x
         let latest = Some("9.0");
         assert_eq!(
             decide(&found("n9.0.2-982-gabc"), latest, false, 2),
@@ -1684,6 +1703,24 @@ mod tests {
         let r = resolve(&agent(), &source, platform).unwrap();
         eprintln!("latest = {:?}", r.latest);
         assert!(r.latest.is_some(), "no version found");
+    }
+
+    /// Network: the `latest` release of FFmpeg-Builds must have a stable GPL build for Linux and Windows.
+    #[test]
+    #[ignore]
+    fn live_ffmpeg_builds_latest_version() {
+        for os in [Os::Linux, Os::Windows] {
+            let platform = Platform {
+                os,
+                arch: Arch::X86_64,
+            };
+            let source = Source::Btbn {
+                tag: btbn_tag(platform),
+            };
+            let r = resolve(&agent(), &source, platform).unwrap();
+            eprintln!("{os:?}: latest = {:?}", r.latest);
+            assert!(r.latest.is_some(), "no stable build for {os:?}");
+        }
     }
 
     #[test]
