@@ -1,0 +1,65 @@
+# TEMPORARY: publishes an existing release tag to crates.io (5.8.1 was skipped
+# by the build workflow). Run it once, then delete this file.
+name: crates.io publish (temporary)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish
+        type: string
+        default: '5.8.1'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: crates.io
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check Cargo.toml version matches the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c "import json,sys; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name']=='deew'))")
+          if [ "$version" != "$TAG" ]; then
+            echo "::error::Cargo.toml version $version does not match tag $TAG"
+            exit 1
+          fi
+
+      - name: Check if already published
+        id: published
+        env:
+          CRATE_VERSION: ${{ inputs.tag }}
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' -A 'deew release workflow (https://github.com/pcrlnd/deew)' "https://crates.io/api/v1/crates/deew/$CRATE_VERSION")
+          case "$status" in
+            200)
+              echo "deew $CRATE_VERSION is already on crates.io, skipping publish"
+              echo "exists=true" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              echo "exists=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::crates.io returned HTTP $status"
+              exit 1
+              ;;
+          esac
+
+      - name: Publish
+        if: steps.published.outputs.exists == 'false'
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_TOKEN }}

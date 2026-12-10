@@ -745,7 +745,9 @@ jobs:
     name: crates.io
     runs-on: ubuntu-latest
     needs: [setup, release]
-    if: needs.setup.outputs.cli == 'true'
+    # !cancelled() instead of the implicit success(): a skipped GUI/Web job
+    # upstream of release would skip this job otherwise.
+    if: ${{ !cancelled() && needs.setup.outputs.cli == 'true' && needs.release.result == 'success' }}
 
     steps:
       - name: Checkout source
