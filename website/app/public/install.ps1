@@ -19,7 +19,7 @@
 #   -Gui      DEEW_INSTALL_GUI=1       also install the GUI, no questions
 #   -Web      DEEW_INSTALL_WEB=1       also install the Web UI, no questions
 #   -NoPath   DEEW_NO_PATH=1           do not change the user PATH
-#   -NoShortcut DEEW_NO_SHORTCUT=1     never create the Desktop shortcut
+#   -NoShortcut DEEW_NO_SHORTCUT=1     never create the Desktop and Start Menu shortcuts
 #   -Dir DIR  DEEW_INSTALL_DIR=DIR     install into DIR (for testing)
 #
 # Example:  .\install.ps1 -All -NoPath -Dir C:\temp\deew
@@ -288,11 +288,11 @@ function Invoke-Install {
         }
     }
 
-    # the Desktop shortcut question is asked now; the shortcut is made after the install
+    # the Desktop and Start Menu shortcut question is asked now; the shortcut is made after the install
     $makeShortcut = $false
     if ($wantGui -and -not $skipShortcut) {
         if ($explicit) { $makeShortcut = $true }
-        elseif ($canAsk) { $makeShortcut = Read-YesNo @(@('Create a Desktop shortcut for the ', 'plain'), @('GUI', 'bold-magenta'), @('?', 'plain')) }
+        elseif ($canAsk) { $makeShortcut = Read-YesNo @(@('Create Desktop and Start Menu shortcuts for the ', 'plain'), @('GUI', 'bold-magenta'), @('?', 'plain')) }
     }
 
     # ---- release ------------------------------------------------------------
@@ -355,12 +355,21 @@ function Invoke-Install {
         if ($null -ne $newSession) { $env:Path = $newSession }
     }
 
-    # ---- Desktop shortcut ---------------------------------------------------
+    # ---- shortcuts ----------------------------------------------------------
     if ($makeShortcut) {
-        $desktop = [Environment]::GetFolderPath('Desktop')
-        if ($desktop -and (Test-Path -LiteralPath $desktop)) {
-            New-DeewShortcut (Join-Path $desktop 'deew-gui.lnk') (Join-Path $installDir 'deew-gui.exe') $installDir
-        }
+        try {
+            $desktop = [Environment]::GetFolderPath('Desktop')
+            if ($desktop -and (Test-Path -LiteralPath $desktop)) {
+                New-DeewShortcut (Join-Path $desktop 'deew-gui.lnk') (Join-Path $installDir 'deew-gui.exe') $installDir
+            }
+        } catch { }
+        try {
+            $programs = [Environment]::GetFolderPath('Programs')
+            if ($programs) {
+                if (-not (Test-Path -LiteralPath $programs)) { New-Item -ItemType Directory -Path $programs -Force | Out-Null }
+                New-DeewShortcut (Join-Path $programs 'deew-gui.lnk') (Join-Path $installDir 'deew-gui.exe') $installDir
+            }
+        } catch { }
     }
     Stop-Spin
 
