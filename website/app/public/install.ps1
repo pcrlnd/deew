@@ -7,6 +7,8 @@
 # unless an option below says otherwise).
 #
 # Downloads the latest GitHub release and verifies the SHA-256 of every file.
+# While it works it shows "Installing deew X..." with cycling dots (only on a
+# real console; redirected output gets the line once).
 # Installs into %LOCALAPPDATA%\Programs\deew and adds that folder to the user
 # PATH (the machine PATH is never touched). An existing install is
 # overwritten (update); config.toml and other files there are not touched.
@@ -165,14 +167,66 @@ function Write-Segments($Segments, [switch]$NoNewline) {
     if (-not $NoNewline) { Write-Host '' }
 }
 
-function Write-Step([string]$Text, [string]$Hl = '', [string]$After = '') {
-    Write-Segments @(, @('==>', 'gray')) -NoNewline
-    if ($Hl) { $Text = "$Text " }
-    Write-Segments @(@(" $Text", 'plain'), @($Hl, 'bold-yellow'), @($After, 'plain'))
+# "Installing deew X..." line with cycling dots. Animated only on a console
+# (rewritten with a carriage return); otherwise printed once.
+$script:SpinOpen = $false
+$script:SpinTag = ''
+$script:SpinN = 3
+$script:SpinWatch = $null
+
+function Write-Spin([int]$N) {
+    $dots = ('.' * $N).PadRight(3)
+    Write-Segments @(@("`r", 'plain'), @('Installing ', 'plain'), @($script:SpinTag, 'bold-cyan'), @($dots, 'plain')) -NoNewline
 }
 
-function Write-Detail([string]$Label, [string]$Value) {
-    Write-Segments @(@("  $Label", 'gray'), @($Value, 'bold-yellow'))
+function Start-Spin([string]$Tag) {
+    $script:SpinTag = $Tag
+    if ($script:UseColor) {
+        $script:SpinOpen = $true
+        $script:SpinN = 1
+        $script:SpinWatch = [Diagnostics.Stopwatch]::StartNew()
+        Write-Spin 1
+    } else {
+        Write-Segments @(@('Installing ', 'plain'), @($Tag, 'bold-cyan'), @('...', 'plain'))
+    }
+}
+
+# advance the dots when enough time has passed
+function Step-Spin {
+    if (-not $script:SpinOpen) { return }
+    if ($script:SpinWatch.ElapsedMilliseconds -lt 330) { return }
+    $script:SpinWatch.Restart()
+    $script:SpinN = ($script:SpinN % 3) + 1
+    Write-Spin $script:SpinN
+}
+
+function Stop-Spin {
+    if (-not $script:SpinOpen) { return }
+    Write-Spin 3
+    Write-Host ''
+    $script:SpinOpen = $false
+}
+
+# Downloads $Url to $File without blocking the dots.
+function Get-FileWithSpin([string]$Url, [string]$File) {
+    Add-Type -AssemblyName System.Net.Http
+    $client = New-Object System.Net.Http.HttpClient
+    try {
+        $client.Timeout = [TimeSpan]::FromMinutes(30)
+        [void]$client.DefaultRequestHeaders.TryAddWithoutValidation('User-Agent', 'deew-installer')
+        $task = $client.GetByteArrayAsync($Url)
+        try {
+            while (-not $task.Wait(100)) { Step-Spin }
+            $bytes = $task.Result
+        } catch {
+            $ex = $_.Exception
+            while ($ex.InnerException -and ($ex -is [AggregateException] -or $ex -is [System.Management.Automation.MethodInvocationException])) { $ex = $ex.InnerException }
+            throw "Download failed: $Url ($($ex.Message))"
+        }
+        [IO.File]::WriteAllBytes($File, $bytes)
+    } finally {
+        $client.Dispose()
+    }
 }
 
 # Like deew: "Question [y/n]: ", no default, asks again until y/yes or n/no.
@@ -228,19 +282,24 @@ function Invoke-Install {
     $canAsk = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
     if (-not $explicit) {
         if ($canAsk) {
-            Write-Segments @(@('deew ', 'plain'), @('CLI', 'bold-cyan'), @(' will be installed.', 'plain'))
             if (Read-YesNo @(@('Also install the ', 'plain'), @('GUI', 'bold-magenta'), @(' and the ', 'plain'), @('Web UI', 'bold-magenta'), @('?', 'plain'))) { $wantGui = $true; $wantWeb = $true }
         } else {
             Write-Segments @(@('No console for questions: installing the ', 'plain'), @('CLI', 'bold-cyan'), @(' only (use -All, -Gui or -Web for more).', 'plain'))
         }
     }
 
+    # the Desktop shortcut question is asked now; the shortcut is made after the install
+    $makeShortcut = $false
+    if ($wantGui -and -not $skipShortcut) {
+        if ($explicit) { $makeShortcut = $true }
+        elseif ($canAsk) { $makeShortcut = Read-YesNo @(@('Create a Desktop shortcut for the ', 'plain'), @('GUI', 'bold-magenta'), @('?', 'plain')) }
+    }
+
     # ---- release ------------------------------------------------------------
-    Write-Step 'Looking up the latest release'
     $release = Invoke-RestMethod -Uri $Api -Headers @{ 'User-Agent' = 'deew-installer' } -UseBasicParsing
     $tag = $release.tag_name
     if (-not $tag) { throw 'Could not read the release version from the GitHub API (rate limited? try again later).' }
-    Write-Segments @(@('Installing ', 'plain'), @("deew $tag", 'bold-cyan'))
+    Start-Spin "deew $tag"
 
     $names = @('deew.exe')
     if ($wantWeb) { $names += 'deew-web.exe' }
@@ -256,21 +315,19 @@ function Invoke-Install {
             $digest = [string]$asset.digest
             if ($digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw "Release $tag lists no SHA-256 digest for '$n'." }
             $want = $Matches[1]
-            Write-Segments @(@('==>', 'gray'), @(' Downloading ', 'plain'), @($n, 'bold-yellow')) -NoNewline
             $file = Join-Path $tmp $n
-            try {
-                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $file -UseBasicParsing -Headers @{ 'User-Agent' = 'deew-installer' }
-            } catch { Write-Host ''; throw }
+            Get-FileWithSpin $asset.browser_download_url $file
+            Step-Spin
             $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
-            if ($got -ine $want) { Write-Host ''; throw "SHA-256 mismatch for $n (expected $want, got $got); nothing was installed from it." }
-            Write-Segments @(@(' (', 'plain'), @('SHA-256 verified', 'green'), @(')', 'plain'))
+            if ($got -ine $want) { throw "SHA-256 mismatch for $n (expected $want, got $got); nothing was installed from it." }
+            Step-Spin
         }
 
-        Write-Step 'Installing into' $installDir
         New-Item -ItemType Directory -Path $installDir -Force | Out-Null
         foreach ($n in $names) {
             $dest = Join-Path $installDir $n
             $part = $dest + '.new'
+            Step-Spin
             try {
                 Copy-Item -LiteralPath (Join-Path $tmp $n) -Destination $part -Force
                 Move-Item -LiteralPath $part -Destination $dest -Force
@@ -299,24 +356,17 @@ function Invoke-Install {
     }
 
     # ---- Desktop shortcut ---------------------------------------------------
-    $shortcutNote = ''
-    if ($wantGui -and -not $skipShortcut) {
-        $make = $false
-        if ($All.IsPresent -or $explicit) { $make = $true }
-        elseif ($canAsk) { $make = Read-YesNo @(@('Create a Desktop shortcut for the ', 'plain'), @('GUI', 'bold-magenta'), @('?', 'plain')) }
-        if ($make) {
-            $desktop = [Environment]::GetFolderPath('Desktop')
-            if ($desktop -and (Test-Path -LiteralPath $desktop)) {
-                $link = Join-Path $desktop 'deew-gui.lnk'
-                New-DeewShortcut $link (Join-Path $installDir 'deew-gui.exe') $installDir
-                $shortcutNote = $link
-            }
+    if ($makeShortcut) {
+        $desktop = [Environment]::GetFolderPath('Desktop')
+        if ($desktop -and (Test-Path -LiteralPath $desktop)) {
+            New-DeewShortcut (Join-Path $desktop 'deew-gui.lnk') (Join-Path $installDir 'deew-gui.exe') $installDir
         }
     }
+    Stop-Spin
 
     # ---- summary ------------------------------------------------------------
     Write-Host ''
-    Write-Segments @(, @("deew $tag installed.", 'green'))
+    Write-Segments @(, @('Installed:', 'green'))
     $fileSegs = @(, @('  Files:    ', 'gray'))
     for ($i = 0; $i -lt $names.Count; $i++) {
         if ($i -gt 0) { $fileSegs += , @(', ', 'plain') }
@@ -334,7 +384,6 @@ function Invoke-Install {
     $folderSegs += , @(')', 'plain')
     Write-Segments $folderSegs
     Write-Segments (@(, @('  PATH:     ', 'gray')) + $pathSegs)
-    if ($shortcutNote) { Write-Detail 'Shortcut: ' $shortcutNote }
     Write-Host ''
     Write-Host 'Next steps:'
     Write-Segments @(@('  1. Download the tools (everything except DEE): ', 'plain'), @('deew -gt', 'bold-cyan'))
@@ -347,6 +396,7 @@ $isFile = [bool]$PSCommandPath
 try {
     Invoke-Install
 } catch {
+    if ($script:SpinOpen) { Write-Host ''; $script:SpinOpen = $false }
     Write-Segments @(@('ERROR:', 'error'), @(" $($_.Exception.Message)", 'plain'))
     # never "exit" under iex: it would close the user's terminal
     if ($isFile) { exit 1 }

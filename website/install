@@ -9,6 +9,8 @@
 # terminal only the CLI is installed unless a flag says otherwise).
 #
 # Downloads the latest GitHub release and verifies the SHA-256 of every file.
+# While it works it shows "Installing deew X..." with cycling dots (only on a
+# terminal; otherwise the line is printed once).
 #
 # Options:
 #   --gui          also install the GUI (no questions asked)
@@ -56,10 +58,52 @@ fi
 LOGO_B64='ICAgICAgICAgICAgICAgICAbWzBtG1szODs1OzIzMW3ilqAgICAgICAgICAgIBtbMG0bWzBtG1szODs1OzE1OW3iloQgICAgICAgG1swbRtbMG0bWzM4OzU7MjI5beKWhOKWhOKWhOKWhOKWhCAgICAgICAgICAgICAbWzBtG1swbRtbMzg7NTsyMzFt4pagG1swbQogICAgICAgICAgICAgIBtbMG0bWzM4OzU7MjEzbeKWgCAgICAg4paEICAgICAgICAgICAgG1swbRtbMG0bWzM4OzU7MjI3beKWhBtbMG0bWzBtG1szODs1OzIyODs0ODs1OzIyN23iloDiloDiloDiloDiloDiloDiloDiloDiloDiloAbWzBtG1swbRtbMzg7NTsyMjdt4paE4paEICAgICAgICAgICAgG1swbRtbMG0bWzM4OzU7MjEzbeKWhBtbMG0KIBtbMG0bWzM4OzU7MTU5beKWoCAgICAgICAgIBtbMG0bWzBtG1szODs1OzIzMW3ilojilojiloggICAgICAgICAgICAgICAgIBtbMG0bWzBtG1szODs1OzIyMG3iloQbWzBtG1swbRtbMzg7NTsyMjY7NDg7NTsyMjBt4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjIwbeKWhBtbMG0KICAgICAgICAgICAbWzBtG1szODs1OzE5NTs0ODs1OzE1OW3iloDiloDiloAbWzBtICAgICAgICAgICAgICAgIBtbMG0bWzM4OzU7MjE0beKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhCAgICAgICAgICAbWzBtG1swbRtbMzg7NTsyMTNt4paAG1swbQogICAgICAbWzBtG1szODs1OzExN23iloTiloTiloTiloTiloQbWzBtG1swbRtbMzg7NTsxMjM7NDg7NTsxMTdt4paA4paA4paAG1swbSAgICAgG1swbRtbMzg7NTsxMTdt4paE4paE4paE4paE4paEICAgICAgG1swbRtbMG0bWzM4OzU7MjA4beKWgCAbWzBtG1swbRtbMzg7NTsxMTdt4paE4paE4paE4paE4paEIBtbMG0bWzBtG1sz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bRtbMzg7NTsyMDdt4paAG1swbRtbMG0bWzM4OzU7MjA3OzQ4OzU7MjEzbeKWgOKWgOKWgBtbMG0bWzBtG1szODs1OzIxM23iloTiloTiloQgICAgICAbWzBtG1swbRtbMzg7NTsyMDdt4paAG1swbRtbMG0bWzM4OzU7MjA3OzQ4OzU7MjEzbeKWgOKWgOKWgBtbMG0bWzBtG1szODs1OzIxM23iloTiloTiloQgICAbWzBtG1swbRtbMzg7NTsxNjNt4paE4paEIBtbMG0bWzBtG1szODs1OzIwNzs0ODs1OzIxM23iloDiloDiloAbWzBtG1swbRtbMzg7NTsyMTNt4paE4paEG1swbRtbMG0bWzM4OzU7MjA3OzQ4OzU7MjEzbeKWgOKWgOKWgOKWgBtbMG0bWzBtG1szODs1OzIxM23iloTiloQbWzBtG1swbRtbMzg7NTsyMDc7NDg7NTsyMTNt4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjA3beKWgBtbMG0KICAgICAbWzBtG1szODs1OzIyNW3iloAbWzBtG1swbRtbMzg7NTsyMjU7NDg7NTsyMzFt4paA4paA4paA4paA4paA4paA4paA4paAG1swbSAgICAbWzBtG1szODs1OzIyNW3iloAbWzBtG1swbRtbMzg7NTsyMjU7NDg7NTsyMzFt4paA4paA4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjI1beKWgCAgICAgIOKWgBtbMG0bWzBtG1szODs1OzIyNTs0ODs1OzIzMW3iloDiloDiloDiloDiloAbWzBtG1swbRtbMzg7NTsyMjVt4paAICAgICDiloAbWzBtG1swbRtbMzg7NTsyMjU7NDg7NTsyMzFt4paA4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjI1beKWgOKWgBtbMG0bWzBtG1szODs1OzIyNTs0ODs1OzIzMW3iloDiloDiloDiloAbWzBtG1swbRtbMzg7NTsyMjVt4paAG1swbQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMG0bWzM4OzU7MjQxbXBjUhtbMG0KICAgICAbWzBtG1szODs1OzE0MW3iloDiloDiloDiloDiloDiloDiloDiloDiloAgICAg4paA4paA4paA4paA4paA4paA4paAICAgICAg4paA4paA4paA4paA4paA4paA4paAICAgICDiloDiloDiloDiloDiloDiloDiloDiloDiloDiloDiloDiloAbWzBtCiAgICAbWzBtG1szODs1Ozk4beKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgCAg4paA4paA4paA4paA4paA4paA4paAICAgICAg4paA4paA4paA4paA4paA4paA4paAICAgICAg4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paAG1swbQobWzBtG1szODs1Ozk3beKWoCAbWzBtG1swbRtbMzg7NTs2MW3iloDiloDiloAgICAgIOKWgOKWgOKWgCAg4paA4paA4paA4paA4paAICAg4paA4paA4paAICDiloAg4paA4paA4paA4paA4paA4paA4paA4paA4paAICDiloDiloDiloAgICDiloDiloDiloAgICDiloAg4paAG1swbQogICAgICAbWzBtG1szODs1OzU1beKWkSDilpEg4paRIOKWkSDilpEgICAgIOKWkSDilpEg4paRIOKWkSAgICAg4paRIOKWkSDilpEg4paRICAgICDilpEgICAgICAgICAgIOKWkSAgG1swbRtbMG0bWzM4OzU7OTdt4pagG1swbQogG1swbRtbMzg7NTsyNTJtRCBPIEwgQiBZICAgRSBOIEMgTyBEIEkgTiBHICAgRSBOIEcgSSBOIEUgICBXIFIgQSBQIFAgRSBSG1swbRtbMG0K'
 
 say()  { printf '%s\n' "$*"; }
-step() { printf '%s==>%s %s\n' "$C_D" "$C_0" "$*"; }
 ok()   { printf '%s%s%s\n' "$C_G" "$*" "$C_0"; }
 warn() { printf '%sWarning:%s %s\n' "$E_Y" "$E_0" "$*" >&2; }
-die()  { printf '%sERROR:%s %s\n' "$E_ERR" "$E_0" "$*" >&2; exit 1; }
+die()  {
+    # end an open "Installing ..." dots line first, so ERROR: starts on its own line
+    if [ "$SPIN_OPEN" = 1 ]; then printf '\n'; SPIN_OPEN=0; fi
+    printf '%sERROR:%s %s\n' "$E_ERR" "$E_0" "$*" >&2
+    exit 1
+}
+
+# "Installing deew X..." line with cycling dots; animated only when stdout is a
+# terminal (rewritten with a carriage return), otherwise printed once.
+SPIN_OPEN=0
+SPIN_N=3
+BG_PID=''
+
+spin_draw() {
+    case "$1" in
+        1) d='.  ' ;;
+        2) d='.. ' ;;
+        *) d='...' ;;
+    esac
+    printf '\rInstalling %sdeew %s%s%s' "$C_BC" "$TAG" "$C_0" "$d"
+}
+
+spin_start() {
+    if [ -t 1 ]; then
+        SPIN_OPEN=1
+        SPIN_N=1
+        spin_draw 1
+    else
+        printf 'Installing %sdeew %s%s...\n' "$C_BC" "$TAG" "$C_0"
+    fi
+}
+
+spin_tick() {
+    [ "$SPIN_OPEN" = 1 ] || return 0
+    SPIN_N=$(( SPIN_N % 3 + 1 ))
+    spin_draw "$SPIN_N"
+}
+
+spin_end() {
+    [ "$SPIN_OPEN" = 1 ] || return 0
+    spin_draw 3
+    printf '\n'
+    SPIN_OPEN=0
+}
 
 # ---- arguments -------------------------------------------------------------
 
@@ -169,7 +213,10 @@ sha256_of() {
 # ---- temp dir --------------------------------------------------------------
 
 TMP=$(mktemp -d 2>/dev/null || mktemp -d -t deew) || die "cannot create a temp folder"
-cleanup() { rm -rf "$TMP"; }
+cleanup() {
+    [ -z "$BG_PID" ] || kill "$BG_PID" 2>/dev/null || true
+    rm -rf "$TMP"
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
@@ -200,7 +247,6 @@ ask() {
 
 if [ "$EXPLICIT" = 0 ]; then
     if [ "$HAVE_TTY" = 1 ]; then
-        say "deew ${C_BC}CLI$C_0 will be installed."
         if ask "Also install the ${C_M}GUI$C_0 and the ${C_M}Web UI$C_0?"; then WANT_GUI=1; WANT_WEB=1; fi
     else
         say "No terminal for questions: installing the ${C_BC}CLI$C_0 only (use --all, --gui or --web for more)."
@@ -214,14 +260,13 @@ fi
 
 # ---- release info ----------------------------------------------------------
 
-step "Looking up the latest release"
 fetch "$API" "$TMP/release.json" || die "could not fetch $API"
 # one field per line, so the parsing below does not depend on the formatting
 tr ',' '\n' <"$TMP/release.json" >"$TMP/release.txt"
 
 TAG=$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$TMP/release.txt" | head -n 1)
 [ -n "$TAG" ] || die "could not read the release version from the GitHub API (rate limited? try again later)"
-printf 'Installing %sdeew %s%s\n' "$C_BC" "$TAG" "$C_0"
+spin_start
 
 # asset_info NAME -> "URL SHA256"
 asset_info() {
@@ -234,6 +279,23 @@ asset_info() {
         }' "$TMP/release.txt"
 }
 
+# fetch_spin URL FILE: like fetch, but with the dots moving while it runs
+fetch_spin() {
+    if [ "$SPIN_OPEN" = 0 ]; then
+        fetch "$1" "$2"
+        return
+    fi
+    fetch "$1" "$2" &
+    BG_PID=$!
+    while kill -0 "$BG_PID" 2>/dev/null; do
+        sleep 0.3 2>/dev/null || sleep 1
+        spin_tick
+    done
+    if wait "$BG_PID"; then rc=0; else rc=$?; fi
+    BG_PID=''
+    return "$rc"
+}
+
 # download NAME -> verified file at $TMP/NAME
 download() {
     info=$(asset_info "$1")
@@ -241,14 +303,12 @@ download() {
     url=${info% *}
     want=${info##* }
     [ -n "$want" ] && [ "$want" != "$url" ] || die "release $TAG lists no SHA-256 digest for '$1'"
-    printf '%s==>%s Downloading %s%s%s' "$C_D" "$C_0" "$C_BY" "$1" "$C_0"
-    fetch "$url" "$TMP/$1" || { printf '\n'; die "download failed: $url"; }
+    fetch_spin "$url" "$TMP/$1" || die "download failed: $url"
     got=$(sha256_of "$TMP/$1")
     if [ "$got" != "$want" ]; then
-        printf '\n'
         die "SHA-256 mismatch for $E_BY$1$E_0 (expected $want, got $got); nothing was installed from it"
     fi
-    printf ' (%sSHA-256 verified%s)\n' "$C_G" "$C_0"
+    spin_tick
 }
 
 # ---- download everything first, install after ------------------------------
@@ -268,7 +328,6 @@ put_bin() {
     mv -f "$DIR/$1.new" "$DIR/$1"
 }
 
-step "Installing into $C_BY$DIR$C_0"
 put_bin "$CLI_ASSET"
 INSTALLED="$CLI_ASSET"
 if [ "$WANT_WEB" = 1 ]; then
@@ -294,7 +353,6 @@ if [ "$WANT_GUI" = 1 ]; then
             APPS="$HOME/Applications"
             mkdir -p "$APPS" || die "cannot create $APPS"
         fi
-        step "Installing $C_BY$APP_NAME$C_0 into $C_BY$APPS$C_0"
         rm -rf "${APPS:?}/$APP_NAME"
         ditto "$APP" "$APPS/$APP_NAME" || die "could not copy the app into $APPS"
         INSTALLED="$INSTALLED, $APP_NAME"
@@ -357,6 +415,7 @@ if [ "$NO_PATH" = 1 ]; then
 else
     add_to_path
 fi
+spin_end
 
 # ---- summary ---------------------------------------------------------------
 
@@ -364,7 +423,7 @@ fi
 lbl() { printf '  %s%s%s%s%s\n' "$C_D" "$1" "$C_0" "$C_BY$2" "$C_0"; }
 
 say ""
-printf '%sdeew %s installed.%s\n' "$C_G" "$TAG" "$C_0"
+printf '%sInstalled:%s\n' "$C_G" "$C_0"
 FILES=$(printf '%s' "$INSTALLED" | sed "s/, /$C_0, $C_BY/g")
 lbl "Files:  " "$FILES"
 # Folder: each install folder with the components installed there
