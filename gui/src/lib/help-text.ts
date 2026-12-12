@@ -39,6 +39,8 @@ export const HELP = {
     "Warp mode of truehdd (TrueHD Atmos sources) and harletty (DTS:X and Auro-3D sources), only used when the source has none (DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only).\nDefault: from the source's metadata (config: truehdd_warp_mode)",
   truehddBedConform:
     "truehdd's bed conformance, for TrueHD Atmos sources whose bed comes out as objects; DTS:X and Auro-3D sources are always conformed (DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only).\nDefault: off (config: truehdd_bed_conform)",
+  truehddFillGaps:
+    "Fills missing time in TrueHD Atmos sources with silence so they stay in sync: a remux can drop audio at a seamless branch, at most 75 ms at each place. DTS:X and Auro-3D sources are not affected (DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only).\nDefault: on (config: truehdd_fill_gaps)",
   outputName:
     "The name of the output file, only with a single input file (greyed out otherwise). deew adds the extension; a name with a folder is an error, use the output directory for that. The characters : * ? \" < > | become _.\nDefault: the input's name (see the template)",
   outputTemplate:

@@ -24,6 +24,7 @@ summary_sections = ['input_info', 'output_info', 'other'] # deew_info, binaries,
     low_pass_filter = true # DD/DDP: 120 Hz low-pass on the LFE
     truehdd_warp_mode = '' # '', normal, warping, prologiciix, loro (only used when the source has none)
     truehdd_bed_conform = false # TrueHD Atmos sources whose bed comes out as objects
+    truehdd_fill_gaps = true # TrueHD Atmos sources: missing time (a remux dropped audio) is filled with silence
 
 [defaults.bitrates] # kbps, deew -lb lists the valid values
     dd_1_0 = 128

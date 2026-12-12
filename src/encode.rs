@@ -887,6 +887,27 @@ pub fn decode_damage(result: &str, name: &str) -> Option<String> {
     ))
 }
 
+/// The warning for the time truehdd filled with silence (`-fg`), from the
+/// `filledSamples` of its `--json` result of `name`. None when nothing was
+/// filled (or the result is no JSON).
+pub fn filled_gaps(result: &str, name: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(result).ok()?;
+    let samples = value.get("filledSamples").and_then(Value::as_u64)?;
+    let rate = value.get("sampleRate").and_then(Value::as_u64)?;
+    if samples == 0 || rate == 0 {
+        return None;
+    }
+    let ms = samples as f64 * 1000.0 / rate as f64;
+    let amount = if format!("{ms:.1}") == "0.0" {
+        "under 0.1 ms".to_string()
+    } else {
+        format!("{ms:.1} ms")
+    };
+    Some(format!(
+        "truehdd filled {amount} of missing time in {name} with silence, so the rest stays in sync. If the output is out of sync, try it with -fg off."
+    ))
+}
+
 /// `manifest` (the output of `dee_measure_loudness`) with the dialnorm as
 /// its loudness.
 pub fn manifest_with_dialnorm(manifest: &str, dialnorm: i64) -> Result<String, String> {
@@ -1424,6 +1445,9 @@ fn run_decode(job: &Job, bar: &Bar, ui: &Ui, log: &mut StageLog) -> Result<(), S
         return Err("truehdd failed: no .atmos file was written.".to_string());
     }
     if let Some(message) = decode_damage(&result, last_component(&job.input)) {
+        warn_job(&message, ui, log);
+    }
+    if let Some(message) = filled_gaps(&result, last_component(&job.input)) {
         warn_job(&message, ui, log);
     }
     for message in warnings.shown() {
@@ -2267,6 +2291,45 @@ mod tests {
             Some(want(
                 "3 access units replaced with silence, 4 skipped, 2 invalid branch points"
             ))
+        );
+    }
+
+    #[test]
+    fn filled_gaps_texts() {
+        let json = |f: &str, rate: &str| {
+            format!(r#"{{"frames":9,"samples":960000,{f}{rate}"presentations":[]}}"#)
+        };
+        let want = |t: &str| {
+            format!(
+                "truehdd filled {t} of missing time in a.thd with silence, so the rest stays in sync. If the output is out of sync, try it with -fg off."
+            )
+        };
+        let rate = "\"sampleRate\":48000,";
+        assert_eq!(
+            filled_gaps(&json("\"filledSamples\":0,", rate), "a.thd"),
+            None
+        );
+        assert_eq!(filled_gaps(&json("", rate), "a.thd"), None);
+        assert_eq!(
+            filled_gaps(&json("\"filledSamples\":5,", ""), "a.thd"),
+            None
+        );
+        assert_eq!(
+            filled_gaps(&json("\"filledSamples\":5,", "\"sampleRate\":0,"), "a.thd"),
+            None
+        );
+        assert_eq!(filled_gaps("nope", "a.thd"), None);
+        assert_eq!(
+            filled_gaps(&json("\"filledSamples\":82,", rate), "a.thd"),
+            Some(want("1.7 ms"))
+        );
+        assert_eq!(
+            filled_gaps(&json("\"filledSamples\":3600,", rate), "a.thd"),
+            Some(want("75.0 ms"))
+        );
+        assert_eq!(
+            filled_gaps(&json("\"filledSamples\":1,", rate), "a.thd"),
+            Some(want("under 0.1 ms"))
         );
     }
 

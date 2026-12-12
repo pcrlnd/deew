@@ -1,12 +1,12 @@
-deew 5.8.1
+deew 5.9.0
 
 USAGE: deew [-h] [-fh] [-v] [-u [all]] [-i [INPUT ...]] [-ti INDEX]
             [-o DIRECTORY] [-oi] [-on NAME] [-ot TEMPLATE] [-f FORMAT]
             [--ddp-mode MODE] [--ddp-atmos-mode MODE] [--ac4-ims-mode MODE]
             [-b BITRATE] [-dm CHANNELS] [-dl] [-sps SWITCH] [-lpf SWITCH]
-            [-s3a SWITCH] [-wm MODE] [-bc SWITCH] [-d DELAY] [-r DRC]
-            [-dn DIALNORM] [-in NUMBER] [-p MODE] [-tp DIRECTORY] [-k] [-kl]
-            [-mo] [-lb] [-la] [-np] [-pl] [-cl] [-c] [-gc] [-gt]
+            [-s3a SWITCH] [-wm MODE] [-bc SWITCH] [-fg SWITCH] [-d DELAY]
+            [-r DRC] [-dn DIALNORM] [-in NUMBER] [-p MODE] [-tp DIRECTORY] [-k]
+            [-kl] [-mo] [-lb] [-la] [-np] [-pl] [-cl] [-c] [-gc] [-gt]
 
 FLAGS:
   -h, --help                show this help message.
@@ -107,6 +107,13 @@ FLAGS:
                             bed comes out as objects
                             DTS:X and Auro-3D sources are always conformed
                             config: truehdd_bed_conform
+  -fg, --fill-gaps SWITCH
+                            options: on / off
+                            default: on
+                            fills missing time of TrueHD Atmos sources (a remux
+                            can drop audio at a seamless branch, at most 75 ms
+                            each) with silence to keep them in sync
+                            config: truehdd_fill_gaps
   -d, --delay DELAY         examples: -5.1ms, +1,52s, -24@pal, +10@24000/1001
                             default: 0ms or parsed from filename
                             specifies delay as ms, s or frame@FPS

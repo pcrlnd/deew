@@ -216,6 +216,8 @@ pub struct SettingsView {
     pub truehdd_warp_mode: String,
     /// `defaults.truehdd_bed_conform` of the config (false when missing).
     pub truehdd_bed_conform: bool,
+    /// `defaults.truehdd_fill_gaps` of the config (true when missing).
+    pub truehdd_fill_gaps: bool,
     /// `defaults.output_template` of the config (`{stem}` when missing, empty or not a string).
     pub output_template: String,
     /// macOS runs this app from a temporary copy (see `cli::is_translocated`).
@@ -235,6 +237,7 @@ impl Default for SettingsView {
             surround_3db_attenuation: false,
             truehdd_warp_mode: String::new(),
             truehdd_bed_conform: false,
+            truehdd_fill_gaps: true,
             output_template: DEFAULT_OUTPUT_TEMPLATE.to_string(),
             translocated: false,
         }
@@ -318,10 +321,11 @@ pub fn parse_dd_filters(text: &str) -> (bool, bool, bool) {
 }
 
 /// `defaults.truehdd_warp_mode` (empty when missing, empty or not one of
-/// `normal`, `warping`, `prologiciix`, `loro`) and `defaults.truehdd_bed_conform`
-/// (false when missing or of the wrong type) of a config text (v1: top-level
+/// `normal`, `warping`, `prologiciix`, `loro`), `defaults.truehdd_bed_conform`
+/// (false when missing or of the wrong type) and `defaults.truehdd_fill_gaps`
+/// (true when missing or of the wrong type) of a config text (v1: top-level
 /// keys).
-pub fn parse_truehdd_options(text: &str) -> (String, bool) {
+pub fn parse_truehdd_options(text: &str) -> (String, bool, bool) {
     let doc = Doc::new(text);
     let warp_mode = doc
         .as_ref()
@@ -339,7 +343,14 @@ pub fn parse_truehdd_options(text: &str) -> (String, bool) {
                 .as_bool()
         })
         .unwrap_or(false);
-    (warp_mode, bed_conform)
+    let fill_gaps = doc
+        .as_ref()
+        .and_then(|d| {
+            d.get("defaults.truehdd_fill_gaps", "truehdd_fill_gaps")?
+                .as_bool()
+        })
+        .unwrap_or(true);
+    (warp_mode, bed_conform, fill_gaps)
 }
 
 /// `defaults.ddp_mode`, `.ddp_atmos_mode` and `.ac4_ims_mode` of a config text
@@ -385,7 +396,8 @@ impl SettingsView {
             parse_default_modes(&text);
         let (surround_phase_shift, low_pass_filter, surround_3db_attenuation) =
             parse_dd_filters(&text);
-        let (truehdd_warp_mode, truehdd_bed_conform) = parse_truehdd_options(&text);
+        let (truehdd_warp_mode, truehdd_bed_conform, truehdd_fill_gaps) =
+            parse_truehdd_options(&text);
         let output_template = parse_output_template(&text);
         SettingsView {
             settings,
@@ -397,6 +409,7 @@ impl SettingsView {
             surround_3db_attenuation,
             truehdd_warp_mode,
             truehdd_bed_conform,
+            truehdd_fill_gaps,
             output_template,
             translocated: crate::cli::is_translocated(),
             default_output: std::env::home_dir()
@@ -761,7 +774,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&view).unwrap(),
-            r#"{"progress":"cli","output":"/m","toInput":false,"scaling":100,"useSystemFont":false,"theme":"system","minimumOutputHeight":320,"titleBar":"custom","defaultOutput":"/h","defaultDdpMode":"","defaultDdpAtmosMode":"","defaultAc4ImsMode":"","surroundPhaseShift":true,"lowPassFilter":true,"surround3dbAttenuation":false,"truehddWarpMode":"","truehddBedConform":false,"outputTemplate":"{stem}","translocated":false}"#
+            r#"{"progress":"cli","output":"/m","toInput":false,"scaling":100,"useSystemFont":false,"theme":"system","minimumOutputHeight":320,"titleBar":"custom","defaultOutput":"/h","defaultDdpMode":"","defaultDdpAtmosMode":"","defaultAc4ImsMode":"","surroundPhaseShift":true,"lowPassFilter":true,"surround3dbAttenuation":false,"truehddWarpMode":"","truehddBedConform":false,"truehddFillGaps":true,"outputTemplate":"{stem}","translocated":false}"#
         );
         let o: GuiSettings = serde_json::from_str(r#"{"progress":"cli","toInput":true}"#).unwrap();
         assert!(o.to_input);
@@ -1151,28 +1164,32 @@ mod tests {
     #[test]
     fn truehdd_options_come_from_the_config() {
         let f = |t: &str| parse_truehdd_options(t);
-        assert_eq!(f(""), (String::new(), false));
-        assert_eq!(f("not toml [[["), (String::new(), false));
-        assert_eq!(f(TEMPLATE), (String::new(), false));
+        assert_eq!(f(""), (String::new(), false, true));
+        assert_eq!(f("not toml [[["), (String::new(), false, true));
+        assert_eq!(f(TEMPLATE), (String::new(), false, true));
         assert_eq!(
-            f("truehdd_warp_mode = 'loro'\ntruehdd_bed_conform = true\n"),
-            ("loro".to_string(), true)
+            f(
+                "truehdd_warp_mode = 'loro'\ntruehdd_bed_conform = true\ntruehdd_fill_gaps = false\n"
+            ),
+            ("loro".to_string(), true, false)
         );
         for mode in ["normal", "warping", "prologiciix", "loro"] {
             assert_eq!(f(&format!("truehdd_warp_mode = '{mode}'\n")).0, mode);
         }
         // wrong types and unknown values give the default
         assert_eq!(
-            f("truehdd_warp_mode = 'Loro'\ntruehdd_bed_conform = 'yes'\n"),
-            (String::new(), false)
+            f(
+                "truehdd_warp_mode = 'Loro'\ntruehdd_bed_conform = 'yes'\ntruehdd_fill_gaps = 'no'\n"
+            ),
+            (String::new(), false, true)
         );
-        assert_eq!(f("truehdd_warp_mode = 3\n"), (String::new(), false));
+        assert_eq!(f("truehdd_warp_mode = 3\n"), (String::new(), false, true));
         // only top-level keys count
         assert_eq!(
             f(
-                "config_version = 2\n[gui_web]\ntruehdd_warp_mode = 'loro'\ntruehdd_bed_conform = true\n"
+                "config_version = 2\n[gui_web]\ntruehdd_warp_mode = 'loro'\ntruehdd_bed_conform = true\ntruehdd_fill_gaps = false\n"
             ),
-            (String::new(), false)
+            (String::new(), false, true)
         );
     }
 
@@ -1206,14 +1223,15 @@ mod tests {
         let path = dir.path().join("config.toml");
         std::fs::write(
             &path,
-            "truehdd_warp_mode = 'warping'\ntruehdd_bed_conform = true\n",
+            "truehdd_warp_mode = 'warping'\ntruehdd_bed_conform = true\ntruehdd_fill_gaps = false\n",
         )
         .unwrap();
         let view = SettingsView::new(GuiSettings::default(), Some(&path));
         assert_eq!(view.truehdd_warp_mode, "warping");
-        assert!(view.truehdd_bed_conform);
+        assert!(view.truehdd_bed_conform && !view.truehdd_fill_gaps);
         let view = SettingsView::new(GuiSettings::default(), None);
         assert!(view.truehdd_warp_mode.is_empty() && !view.truehdd_bed_conform);
+        assert!(view.truehdd_fill_gaps);
     }
 
     #[test]
@@ -1359,7 +1377,7 @@ mod tests {
         );
         assert_eq!(
             parse_truehdd_options("truehdd_warp_mode = 'loro'\ntruehdd_bed_conform = true\n"),
-            ("loro".to_string(), true)
+            ("loro".to_string(), true, true)
         );
         // the full old template
         assert_eq!(parse(TEMPLATE_V1), GuiSettings::default());
@@ -1405,7 +1423,10 @@ mod tests {
             ("standard", "streaming", "general")
         );
         assert_eq!(parse_dd_filters(TEMPLATE), (true, true, false));
-        assert_eq!(parse_truehdd_options(TEMPLATE), (String::new(), false));
+        assert_eq!(
+            parse_truehdd_options(TEMPLATE),
+            (String::new(), false, true)
+        );
         assert_eq!(parse_output_template(TEMPLATE), "{stem}");
         let custom = GuiSettings {
             progress: ProgressView::Native,

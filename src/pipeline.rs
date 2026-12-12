@@ -636,7 +636,8 @@ fn common_auro(probes: &[Probe]) -> Option<(Option<String>, Option<String>)> {
 }
 
 /// The "truehdd" row of the summary: the warp mode and the bed conformance
-/// that are set, when the run decodes a TrueHD Atmos source with truehdd.
+/// that are set, and filling gaps when it is off, when the run decodes a
+/// TrueHD Atmos source with truehdd.
 fn truehdd_summary(ctx: &Context, probes: &[Probe]) -> Option<String> {
     let uses_truehdd = (ctx.validated.format.has_truehdd() || ctx.args.measure_only)
         && probes.iter().any(|p| {
@@ -653,6 +654,9 @@ fn truehdd_summary(ctx: &Context, probes: &[Probe]) -> Option<String> {
     }
     if bed_conform_on(ctx) {
         parts.push("bed conform on".to_string());
+    }
+    if !fill_gaps_on(ctx) {
+        parts.push("fill gaps off".to_string());
     }
     (!parts.is_empty()).then(|| parts.join(", "))
 }
@@ -793,14 +797,20 @@ fn temp_names(temp: &str, file: &str, variant: &str, atmos_variant: &str) -> Tem
 }
 
 /// The part of the name of a decoded `.atmos` that says how truehdd was
-/// run: `wm-normal`, `bc`, `wm-loro.bc`; empty with neither option.
-fn truehdd_variant(warp_mode: Option<WarpMode>, bed_conform: bool) -> String {
+/// run: `wm-normal`, `bc`, `wm-loro.bc.fg`; empty with no option. `fg` (filled
+/// gaps) comes last and is in the name when it is ON: a decode kept with `-k`
+/// by an older deew has no `fg` and must not be reused as if its gaps were
+/// filled. A harletty decode never has it.
+fn truehdd_variant(warp_mode: Option<WarpMode>, bed_conform: bool, fill_gaps: bool) -> String {
     let mut parts = Vec::new();
     if let Some(mode) = warp_mode {
         parts.push(format!("wm-{}", mode.name()));
     }
     if bed_conform {
         parts.push("bc".to_string());
+    }
+    if fill_gaps {
+        parts.push("fg".to_string());
     }
     parts.join(".")
 }
@@ -815,6 +825,13 @@ fn bed_conform_on(ctx: &Context) -> bool {
     ctx.validated
         .bed_conform
         .unwrap_or(ctx.config.truehdd_bed_conform)
+}
+
+/// truehdd fills gaps: `-fg`, else the config's `truehdd_fill_gaps`.
+fn fill_gaps_on(ctx: &Context) -> bool {
+    ctx.validated
+        .fill_gaps
+        .unwrap_or(ctx.config.truehdd_fill_gaps)
 }
 
 /// The files truehdd writes for `<name>.atmos`, and the `.caf` it writes
@@ -1158,7 +1175,11 @@ fn build_job(
         ctx.temp,
         file,
         &variant,
-        &truehdd_variant(warp_mode(ctx), harletty || bed_conform_on(ctx)),
+        &truehdd_variant(
+            warp_mode(ctx),
+            harletty || bed_conform_on(ctx),
+            !harletty && fill_gaps_on(ctx),
+        ),
     );
     let format = if measure_atmos {
         Format::DdpAtmos
@@ -1267,7 +1288,14 @@ fn build_job(
             harletty_decode_args(tool, input, prefix, warp_mode(ctx), feed.is_wav())
         } else {
             let truehdd = ctx.programs.truehdd.as_deref().unwrap_or_default();
-            decode_args(truehdd, input, prefix, warp_mode(ctx), bed_conform_on(ctx))
+            decode_args(
+                truehdd,
+                input,
+                prefix,
+                warp_mode(ctx),
+                bed_conform_on(ctx),
+                fill_gaps_on(ctx),
+            )
         }
     } else {
         Vec::new()
@@ -1864,20 +1892,32 @@ mod tests {
 
     #[test]
     fn decoded_atmos_name_has_the_truehdd_options() {
-        let atmos =
-            |warp, bed| temp_names("/t", "/in/My Song.thd", "", &truehdd_variant(warp, bed)).atmos;
-        assert_eq!(atmos(None, false), join("/t", "My_Song.atmos"));
+        let atmos = |warp, bed, fill| {
+            temp_names(
+                "/t",
+                "/in/My Song.thd",
+                "",
+                &truehdd_variant(warp, bed, fill),
+            )
+            .atmos
+        };
+        assert_eq!(atmos(None, false, false), join("/t", "My_Song.atmos"));
+        assert_eq!(atmos(None, false, true), join("/t", "My_Song.fg.atmos"));
         assert_eq!(
-            atmos(Some(WarpMode::Normal), false),
+            atmos(Some(WarpMode::Loro), true, true),
+            join("/t", "My_Song.wm-loro.bc.fg.atmos")
+        );
+        assert_eq!(
+            atmos(Some(WarpMode::Normal), false, false),
             join("/t", "My_Song.wm-normal.atmos")
         );
-        assert_eq!(atmos(None, true), join("/t", "My_Song.bc.atmos"));
+        assert_eq!(atmos(None, true, false), join("/t", "My_Song.bc.atmos"));
         assert_eq!(
-            atmos(Some(WarpMode::Loro), true),
+            atmos(Some(WarpMode::Loro), true, false),
             join("/t", "My_Song.wm-loro.bc.atmos")
         );
         // the files truehdd writes follow from the name
-        let files = atmos_files(&atmos(Some(WarpMode::Loro), true));
+        let files = atmos_files(&atmos(Some(WarpMode::Loro), true, false));
         assert!(files.contains(&join("/t", "My_Song.wm-loro.bc.atmos.audio")));
         assert!(files.contains(&join("/t", "My_Song.wm-loro.bc.atmos.metadata")));
     }
@@ -2187,15 +2227,15 @@ mod tests {
             assert_eq!(job.ffmpeg_args[0], "ffmpeg");
             assert_eq!(job.decode_args[0], "truehdd");
             assert_eq!(job.decode_args.last().map(String::as_str), Some("-"));
-            assert!(job.decode_args.contains(&join("/t", "a")));
+            assert!(job.decode_args.contains(&join("/t", "a.fg")));
             assert_eq!(
                 job.measure_args,
-                measure_atmos_args("dee_measure_loudness", &join("/t", "a.atmos"))
+                measure_atmos_args("dee_measure_loudness", &join("/t", "a.fg.atmos"))
             );
             assert!(!job.measure_args.contains(&"--temp-dir".to_string()));
             assert!(job.encode_args.is_empty());
             assert!(job.measure_only);
-            assert!(job.temp_files.contains(&join("/t", "a.atmos")));
+            assert!(job.temp_files.contains(&join("/t", "a.fg.atmos")));
             assert!(!job.temp_files.contains(&job.loudness_path));
         }
         // a raw stream goes to truehdd directly

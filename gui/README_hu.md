@@ -168,10 +168,11 @@ DD/DDP/TrueHD esetén érhető el (TrueHD-nél a CLI előbb rákérdez, mert a k
 nem lesz azonos a forrással; a kérdés a prompt ablakban / terminálban jelenik
 meg); máshol szürkék.
 
-A „Warp mode” választó (`-wm`) és a „Bed conform” jelölőnégyzet (`-bc`) ugyanígy a
-config értékeit mutatja (`defaults.truehdd_warp_mode`, `defaults.truehdd_bed_conform`); DDP Atmos,
-TrueHD Atmos, AC-4 Atmos, AC-4 IMS és Measure only esetén érhetők el, máshol
-szürkék.
+A „Warp mode” választó (`-wm`), a „Bed conform” (`-bc`) és a „Fill gaps” (`-fg`)
+jelölőnégyzet ugyanígy a config értékeit mutatja (`defaults.truehdd_warp_mode`,
+`defaults.truehdd_bed_conform`, `defaults.truehdd_fill_gaps`; a fill gaps
+alapból be van kapcsolva); DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS és
+Measure only esetén érhetők el, máshol szürkék.
 
 Az „Output name” mező (`-on`) egyetlen input fájl kimenetét nevezi el (több fájlnál,
 a mappák kibontása után, szürke), az „Output template” mező (`-ot`) pedig az

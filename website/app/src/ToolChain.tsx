@@ -1603,14 +1603,16 @@ export default function ToolChain() {
                     <h4>Out</h4>
                     <ul>
                       <li>
-                        <code>TEMP/NAME.atmos</code>,{" "}
+                        <code>TEMP/NAME.fg.atmos</code>,{" "}
                         <code>.atmos.metadata</code>, <code>.atmos.audio</code>
                       </li>
                       <li>
-                        with <code>-wm</code> / <code>-bc</code> the name has a
-                        variant (<code>NAME.wm-normal.atmos</code>,{" "}
-                        <code>NAME.bc.atmos</code>,{" "}
-                        <code>NAME.wm-loro.bc.atmos</code>), so a kept decode (
+                        with <code>-wm</code> / <code>-bc</code> / fill gaps (on
+                        by default) the name has a variant (
+                        <code>NAME.fg.atmos</code>,{" "}
+                        <code>NAME.wm-loro.bc.fg.atmos</code>; with{" "}
+                        <code>-fg off</code> <code>NAME.atmos</code>,{" "}
+                        <code>NAME.bc.atmos</code>), so a kept decode (
                         <code>-k</code>) is only reused with the same options
                       </li>
                       <li>
@@ -1623,7 +1625,9 @@ export default function ToolChain() {
                       </li>
                       <li>
                         the <code>--json</code> result on <b>stdout</b> →
-                        presentations, segments, frames / samples, damage
+                        presentations, segments, frames / samples, damage; the
+                        silence it filled (<code>filledSamples</code>) is shown
+                        as a warning
                       </li>
                       <li>
                         the JSON log on <b>stderr</b> (
@@ -1645,7 +1649,7 @@ export default function ToolChain() {
                       " --log-format json decode --presentation 3 --json --progress "
                     }
                     <span className="c">
-                      {"[--warp-mode M] [--bed-conform]"}
+                      {"[--warp-mode M] [--bed-conform] [--fill-gaps]"}
                     </span>
                     {" --output-path "}
                     <span className="v">{"TEMP/NAME"}</span>{" "}
@@ -1653,7 +1657,7 @@ export default function ToolChain() {
                     {"\n       "}
                     <span className="m">
                       {
-                        "# -wm (or truehdd_warp_mode in the config) adds --warp-mode, -bc (or truehdd_bed_conform = true) adds --bed-conform; TEMP/NAME is then NAME.wm-MODE and/or NAME.bc, e.g. NAME.wm-loro.bc.atmos"
+                        "# -wm (or truehdd_warp_mode in the config) adds --warp-mode, -bc (or truehdd_bed_conform = true) adds --bed-conform; --fill-gaps is passed by default and left out with -fg off (or truehdd_fill_gaps = false); TEMP/NAME is then NAME.wm-MODE and/or NAME.bc and/or NAME.fg, e.g. NAME.wm-loro.bc.fg.atmos"
                       }
                     </span>
                   </pre>
@@ -2012,7 +2016,7 @@ export default function ToolChain() {
                     <span className="v">{"wav|atmos_mezz"}</span>
                     {" -i "}
                     <span className="v">
-                      {"TEMP/NAME.wav|TEMP/NAME[.bc].atmos|IN"}
+                      {"TEMP/NAME.wav|TEMP/NAME[.bc][.fg].atmos|IN"}
                     </span>
                     {"\n                -o "}
                     <span className="v">{"OUT"}</span>
@@ -2232,7 +2236,7 @@ export default function ToolChain() {
                       </li>
                       <li>
                         dee_shim 0.5.0 or newer (deew checks it, and truehdd
-                        0.7.1 or newer, <code>-gt</code> downloads the latest)
+                        0.8.0 or newer, <code>-gt</code> downloads the latest)
                       </li>
                     </ul>
                   </div>
@@ -2568,7 +2572,7 @@ export default function ToolChain() {
             </div>
           </section>
           <footer>
-            Built from the deew source on 2026-12-04 ({__DEEW_VERSION__}):
+            Built from the deew source on 2026-12-12 ({__DEEW_VERSION__}):
             src/commands.rs, src/probe.rs, src/pipeline.rs, src/encode.rs,
             src/plan.rs, src/master.rs, src/pipe.rs, src/awake.rs,
             src/config.rs. Tool lookup: next to deew (DEE in the{" "}

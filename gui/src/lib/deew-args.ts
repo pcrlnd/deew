@@ -202,7 +202,7 @@ export type WarpModeChoice = typeof DEFAULT_MODE | WarpMode
 export type WarpModeConfig = WarpMode | ""
 
 /**
- * Whether `-wm` and `-bc` are enabled: the formats that decode a TrueHD
+ * Whether `-wm`, `-bc` and `-fg` are enabled: the formats that decode a TrueHD
  * Atmos source with truehdd or DTS:X / Auro-3D with harletty, and measure only (any format). The CLI
  * rejects them for the other formats.
  */
@@ -261,6 +261,8 @@ export interface DeewOptions {
   warpMode: WarpModeChoice
   /** `-bc`: truehdd's bed conformance (TrueHD Atmos sources); `null` follows the config. */
   truehddBedConform: boolean | null
+  /** `-fg`: truehdd fills missing time of TrueHD Atmos sources with silence; `null` follows the config. */
+  truehddFillGaps: boolean | null
   keepTemp: boolean
   keepLog: boolean
   measureOnly: boolean
@@ -291,6 +293,7 @@ export const DEFAULT_OPTIONS: Readonly<DeewOptions> = {
   surround3dbAttenuation: null,
   warpMode: DEFAULT_MODE,
   truehddBedConform: null,
+  truehddFillGaps: null,
   keepTemp: false,
   keepLog: false,
   measureOnly: false,
@@ -304,10 +307,11 @@ export type DdFilterOption =
   | "lowPassFilter"
   | "surround3dbAttenuation"
   | "truehddBedConform"
+  | "truehddFillGaps"
 
 /**
  * The config's `surround_phase_shift`, `low_pass_filter`,
- * `surround_3db_attenuation`, `truehdd_bed_conform` and `truehdd_warp_mode`.
+ * `surround_3db_attenuation`, `truehdd_bed_conform`, `truehdd_fill_gaps` and `truehdd_warp_mode`.
  */
 export type DdFilterDefaults = Record<DdFilterOption, boolean> & {
   truehddWarpMode: WarpModeConfig
@@ -318,6 +322,7 @@ export const PROGRAM_DD_FILTER_DEFAULTS: Readonly<DdFilterDefaults> = {
   lowPassFilter: true,
   surround3dbAttenuation: false,
   truehddBedConform: false,
+  truehddFillGaps: true,
   truehddWarpMode: "",
 }
 
@@ -336,6 +341,7 @@ export function ddFilterDefaultsOf(
     lowPassFilter: pick("lowPassFilter"),
     surround3dbAttenuation: pick("surround3dbAttenuation"),
     truehddBedConform: pick("truehddBedConform"),
+    truehddFillGaps: pick("truehddFillGaps"),
     truehddWarpMode:
       WARP_MODES.find((m) => m === settings.truehddWarpMode) ?? "",
   }
@@ -936,7 +942,7 @@ export function surround3dbAttenuationApplies(format: Format): boolean {
   return format === "dd" || format === "ddp" || format === "thd"
 }
 
-/** Whether the toggle can be used with the format (`-bc` also with measure only). */
+/** Whether the toggle can be used with the format (`-bc` and `-fg` also with measure only). */
 export function ddFilterApplies(
   key: DdFilterOption,
   format: Format,
@@ -944,6 +950,7 @@ export function ddFilterApplies(
 ): boolean {
   switch (key) {
     case "truehddBedConform":
+    case "truehddFillGaps":
       return truehddOptionsApply(format, measureOnly)
     case "surroundPhaseShift":
       return surroundPhaseShiftApplies(format)
@@ -959,6 +966,7 @@ const DD_FILTER_FLAGS: [DdFilterOption, string][] = [
   ["lowPassFilter", "-lpf"],
   ["surround3dbAttenuation", "-s3a"],
   ["truehddBedConform", "-bc"],
+  ["truehddFillGaps", "-fg"],
 ]
 
 /** Changes the format and resets what the new format cannot do. */

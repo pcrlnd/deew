@@ -1,4 +1,4 @@
-deew     5.8.1  [deew]
+deew     5.9.0  [deew]
 deew-gui not found
 deew-web not found
 DEE      not found

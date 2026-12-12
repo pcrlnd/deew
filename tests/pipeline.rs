@@ -174,18 +174,19 @@ if [ -z "$FAKE_NO_OUTPUT" ]; then printf 'fake %s' "$tool" > "$output"; fi
 echo "Exit code: 0"
 "#;
 
-/// A fake truehdd 0.7.1: `--version`, and `decode` logs JSON on its stderr and
+/// A fake truehdd 0.8.0: `--version`, and `decode` logs JSON on its stderr and
 /// writes the three `.atmos` files. `FAKE_SHORT` makes it report far less
 /// audio than the input has, `FAKE_NO_ATMOS` leaves the Atmos presentation
 /// out of the result, `FAKE_FAIL_TOOL=truehdd` makes it fail with an ERROR
 /// record, `FAKE_PROGRESS` logs a progress record half way and waits,
 /// `FAKE_SPLIT` writes a stream that is 5.1 for the first second and Atmos
 /// then, `FAKE_WARN_RULE` logs 120 identical conformance warnings and
-/// `FAKE_WARN_BED` a bed conform warning.
+/// `FAKE_WARN_BED` a bed conform warning, `FAKE_FILLED=N` reports N filled
+/// samples (`filledSamples`, 0 by default).
 const FAKE_TRUEHDD: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 if [ "$1" = "--version" ]; then
-  echo "truehdd 0.7.1 (truehd library 0.8.1) Built: fake"
+  echo "truehdd 0.8.0 (truehd library 0.9.0) Built: fake"
   exit 0
 fi
 { echo "---"; for a in "$@"; do printf '%s\n' "$a"; done; } >> "$dir/truehdd.args"
@@ -198,7 +199,7 @@ done
 # the input is stdin: take everything ffmpeg sends
 total=100
 if [ "$last" = "-" ]; then bytes=$(wc -c); echo "$bytes" > "$dir/truehdd.stdin"; total=null; fi
-echo '{"ts":"t","lvl":"INFO","msg":"0.7.1 (truehd library 0.8.1) Built: fake"}' >&2
+echo '{"ts":"t","lvl":"INFO","msg":"0.8.0 (truehd library 0.9.0) Built: fake"}' >&2
 if [ "$FAKE_FAIL_TOOL" = truehdd ]; then
   echo '{"ts":"t","lvl":"ERROR","msg":"bad stream","code":"error.parse"}' >&2
   exit 4
@@ -220,7 +221,7 @@ fi
 echo '{"ts":"t","lvl":"INFO","msg":"Decoded 100 frames (00:00:02.000)","event":"progress","frames":100,"samples":96000,"sampleRate":48000,"time":2,"totalFrames":'$total'}' >&2
 samples=96000
 if [ -n "$FAKE_SHORT" ]; then samples=8600; fi
-head='{"version":"0.7.1","input":"x","frames":100,"skippedFrames":0,"concealedFrames":0,"branches":0,"invalidBranches":0,"samples":'$samples',"sampleRate":48000,'
+head='{"version":"0.8.0","input":"x","frames":100,"skippedFrames":0,"concealedFrames":0,"branches":0,"invalidBranches":0,"samples":'$samples',"filledSamples":'${FAKE_FILLED:-0}',"sampleRate":48000,'
 atmos='"files":["'$prefix'.atmos","'$prefix'.atmos.metadata","'$prefix'.atmos.audio"]'
 if [ -n "$FAKE_NO_ATMOS" ]; then
   printf pcm > "$prefix.caf"
@@ -698,6 +699,12 @@ fn summary_row(text: &str, label: &str) -> String {
         .unwrap_or_else(|| panic!("no {label} row in\n{text}"))
 }
 
+/// Whether the summary table has a "truehdd" row (not "truehdd version").
+fn has_truehdd_row(text: &str) -> bool {
+    text.lines()
+        .any(|l| l.trim_matches('│').split('│').next().map(str::trim) == Some("truehdd"))
+}
+
 /// The value of the last summary table row `label` (the Output section
 /// comes after the Input section).
 fn last_summary_row(text: &str, label: &str) -> String {
@@ -760,7 +767,7 @@ fn ddp_51_default_and_cleanup() {
     assert_eq!(summary_row(&text, "Format"), "DDP");
     assert_eq!(summary_row(&text, "Channels"), "5.1");
     assert_eq!(summary_row(&text, "DEE version"), "6.7.0", "{text}");
-    assert_eq!(summary_row(&text, "truehdd version"), "0.7.1");
+    assert_eq!(summary_row(&text, "truehdd version"), "0.8.0");
     assert_eq!(summary_row(&text, "dee_shim version"), "0.5.0+g790d050");
     assert!(!summary_row(&text, "ffmpeg version").is_empty());
     // the output directory is listed in the Output section, cropped to the
@@ -1007,7 +1014,7 @@ fn sps_overrides_the_config_both_ways() {
     ok(&env.deew(&["-i", "fv.wav", "-f", "dd", "-sps", "off"]));
     assert_eq!(e(&env), format!("dd:drc_profile=none{PHASE_OFF}"));
     let out = env.deew(&["-i", "fv.wav", "-sps", "maybe"]);
-    assert_error(&out, "-sps, -lpf, -s3a and -bc can only be on or off.");
+    assert_error(&out, "-sps, -lpf, -s3a, -bc and -fg can only be on or off.");
 }
 
 #[test]
@@ -1726,13 +1733,13 @@ fn measure_only_of_an_atmos_source_measures_the_master() {
         let truehdd = env.truehdd_run().unwrap();
         assert_eq!(
             opt(&truehdd, "--output-path"),
-            env.temp().join("atmos").to_str().unwrap()
+            env.temp().join("atmos.fg").to_str().unwrap()
         );
         let args = env.run("dee_measure_loudness");
         assert_eq!(opt(&args, "--input-format"), "atmos_mezz");
         assert_eq!(
             opt(&args, "-i"),
-            env.temp().join("atmos.atmos").to_str().unwrap()
+            env.temp().join("atmos.fg.atmos").to_str().unwrap()
         );
         for flag in [
             "-o",
@@ -1773,7 +1780,7 @@ fn ddp_atmos_with_dee_shim() {
     assert!(has(&truehdd, "--json"));
     assert_eq!(
         opt(&truehdd, "--output-path"),
-        env.temp().join("atmos").to_str().unwrap()
+        env.temp().join("atmos.fg").to_str().unwrap()
     );
     assert_eq!(truehdd.last().unwrap(), "atmos.thd");
 
@@ -1795,7 +1802,7 @@ fn ddp_atmos_with_dee_shim() {
     assert_eq!(opt(&rest, "--input-format"), "atmos_mezz");
     assert_eq!(
         opt(&rest, "-i"),
-        env.temp().join("atmos.atmos").to_str().unwrap()
+        env.temp().join("atmos.fg.atmos").to_str().unwrap()
     );
     assert_eq!(
         opt(&rest, "-o"),
@@ -1830,7 +1837,7 @@ fn warp_mode_and_bed_conform_only_work_for_the_truehdd_formats() {
         "-wm/--warp-mode can only be normal, warping, prologiciix or loro.",
     );
     let out = env.deew(&["-i", "fv.wav", "-f", "ddp-atmos", "-bc", "maybe"]);
-    assert_error(&out, "-sps, -lpf, -s3a and -bc can only be on or off.");
+    assert_error(&out, "-sps, -lpf, -s3a, -bc and -fg can only be on or off.");
     // -mo accepts them for any format
     ok(&env.deew(&[
         "-i", "fv.wav", "-mo", "-f", "thd", "-wm", "loro", "-bc", "on",
@@ -1849,7 +1856,7 @@ fn warp_mode_and_bed_conform_reach_truehdd() {
     ok(&out);
     let truehdd = env.truehdd_run().unwrap();
     assert!(!has(&truehdd, "--warp-mode") && !has(&truehdd, "--bed-conform"));
-    assert!(env.temp().join("atmos.atmos").exists());
+    assert!(env.temp().join("atmos.fg.atmos").exists());
     assert!(!stdout(&out).contains("warp mode"), "{}", stdout(&out));
 
     // other options: another name, the kept decode is not reused
@@ -1876,11 +1883,13 @@ fn warp_mode_and_bed_conform_reach_truehdd() {
     assert!(has(&truehdd, "--bed-conform"));
     assert_eq!(
         opt(&truehdd, "--output-path"),
-        env.temp().join("atmos.wm-loro.bc").to_str().unwrap()
+        env.temp().join("atmos.wm-loro.bc.fg").to_str().unwrap()
     );
     for ext in ["atmos", "atmos.metadata", "atmos.audio"] {
         assert!(
-            env.temp().join(format!("atmos.wm-loro.bc.{ext}")).exists(),
+            env.temp()
+                .join(format!("atmos.wm-loro.bc.fg.{ext}"))
+                .exists(),
             "{ext}"
         );
     }
@@ -1920,7 +1929,7 @@ fn warp_mode_and_bed_conform_reach_truehdd() {
     assert!(has(&truehdd, "--bed-conform"));
     assert_eq!(
         opt(&truehdd, "--output-path"),
-        env.temp().join("atmos.wm-warping.bc").to_str().unwrap()
+        env.temp().join("atmos.wm-warping.bc.fg").to_str().unwrap()
     );
     fs::remove_file(env.path("bin").join("truehdd.args")).unwrap();
     let out = env.deew(&[
@@ -1941,8 +1950,105 @@ fn warp_mode_and_bed_conform_reach_truehdd() {
     assert!(!has(&truehdd, "--bed-conform"));
     assert_eq!(
         opt(&truehdd, "--output-path"),
-        env.temp().join("atmos.wm-normal").to_str().unwrap()
+        env.temp().join("atmos.wm-normal.fg").to_str().unwrap()
     );
+}
+
+#[test]
+fn fill_gaps_reaches_truehdd() {
+    let env = env_or_skip!();
+    env.truehd("atmos.thd");
+    // forget the kept decodes and the truehdd calls
+    let reset = |env: &Env| {
+        for entry in fs::read_dir(env.temp()).unwrap() {
+            fs::remove_file(entry.unwrap().path()).unwrap();
+        }
+        let _ = fs::remove_file(env.path("bin").join("truehdd.args"));
+    };
+    // on by default
+    let out = env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos", "-k"]);
+    ok(&out);
+    let truehdd = env.truehdd_run().unwrap();
+    assert!(has(&truehdd, "--fill-gaps"));
+    assert!(opt(&truehdd, "--output-path").ends_with("atmos.fg"));
+    assert!(env.temp().join("atmos.fg.atmos").exists());
+    // with everything default there is no truehdd row
+    assert!(!has_truehdd_row(&stdout(&out)), "{}", stdout(&out));
+
+    // -fg off: no flag, another name, the kept decode is not reused
+    fs::remove_file(env.path("bin").join("truehdd.args")).unwrap();
+    let out = env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos", "-k", "-fg", "OFF"]);
+    ok(&out);
+    assert_eq!(summary_row(&stdout(&out), "truehdd"), "fill gaps off");
+    let truehdd = env.truehdd_run().unwrap();
+    assert!(!has(&truehdd, "--fill-gaps"));
+    assert_eq!(
+        opt(&truehdd, "--output-path"),
+        env.temp().join("atmos").to_str().unwrap()
+    );
+    assert!(env.temp().join("atmos.atmos").exists());
+
+    // the config turns it off, the flag turns it on
+    let config = fs::read_to_string(env.config()).unwrap();
+    fs::write(
+        env.config(),
+        with_defaults(&config, "truehdd_fill_gaps = false"),
+    )
+    .unwrap();
+    reset(&env);
+    let out = env.deew(&["-i", "atmos.thd", "-f", "thd-atmos", "-k"]);
+    ok(&out);
+    assert_eq!(summary_row(&stdout(&out), "truehdd"), "fill gaps off");
+    let truehdd = env.truehdd_run().unwrap();
+    assert!(!has(&truehdd, "--fill-gaps"));
+    assert_eq!(
+        opt(&truehdd, "--output-path"),
+        env.temp().join("atmos").to_str().unwrap()
+    );
+    reset(&env);
+    let out = env.deew(&["-i", "atmos.thd", "-f", "thd-atmos", "-k", "-fg", "on"]);
+    ok(&out);
+    assert!(!has_truehdd_row(&stdout(&out)), "{}", stdout(&out));
+    let truehdd = env.truehdd_run().unwrap();
+    assert!(has(&truehdd, "--fill-gaps"));
+    assert!(opt(&truehdd, "--output-path").ends_with("atmos.fg"));
+}
+
+#[test]
+fn fill_gaps_only_works_for_the_truehdd_formats() {
+    let env = env_or_skip!();
+    env.media("fv.wav", "5.1", 48000, "pcm_s24le");
+    for format in ["dd", "ddp", "thd", "ac4", "aac"] {
+        let out = env.deew(&["-i", "fv.wav", "-f", format, "-fg", "on"]);
+        assert_error(
+            &out,
+            "-fg/--fill-gaps only works for DDP Atmos, TrueHD Atmos, AC4 Atmos, AC4 IMS and -mo.",
+        );
+    }
+    let out = env.deew(&["-i", "fv.wav", "-f", "ddp-atmos", "-fg", "maybe"]);
+    assert_error(&out, "-sps, -lpf, -s3a, -bc and -fg can only be on or off.");
+    // -mo accepts it for any format
+    ok(&env.deew(&["-i", "fv.wav", "-mo", "-f", "thd", "-fg", "off"]));
+}
+
+#[test]
+fn filled_gaps_are_warned_about() {
+    let env = env_or_skip!();
+    env.truehd("atmos.thd");
+    let out = env.deew_env(
+        &["-i", "atmos.thd", "-f", "ddp-atmos"],
+        &[("FAKE_FILLED", "82")],
+    );
+    ok(&out);
+    let text = stdout(&out);
+    assert_eq!(text.matches("WARNING").count(), 1, "{text}");
+    assert!(
+        text.contains("truehdd filled 1.7 ms of missing time in atmos.thd with silence, so the rest stays in sync. If the output is out of sync, try it with -fg off."),
+        "{text}"
+    );
+    let out = env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos"]);
+    ok(&out);
+    assert!(!stdout(&out).contains("missing time"), "{}", stdout(&out));
 }
 
 #[test]
@@ -1951,7 +2057,7 @@ fn atmos_files_are_kept_with_k() {
     env.truehd("atmos.thd");
     ok(&env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos", "-k", "-b", "1000"]));
     for ext in ["atmos", "atmos.metadata", "atmos.audio"] {
-        assert!(env.temp().join(format!("atmos.{ext}")).exists(), "{ext}");
+        assert!(env.temp().join(format!("atmos.fg.{ext}")).exists(), "{ext}");
     }
     assert_eq!(opt(&env.dshim_run().unwrap(), "--bitrate"), "1024");
     // the next run reuses the decode
@@ -2568,20 +2674,20 @@ fn old_tools_are_refused_when_the_job_uses_them() {
     let truehdd = |version: &str| {
         write_script(
             &env.path("bin/truehdd"),
-            &FAKE_TRUEHDD.replace("truehdd 0.7.1", &format!("truehdd {version}")),
+            &FAKE_TRUEHDD.replace("truehdd 0.8.0", &format!("truehdd {version}")),
         );
     };
     shim("v0.5.0+g790d050");
     env.truehd("atmos.thd");
-    truehdd("0.7.0");
+    truehdd("0.7.1");
     assert_error(
         &env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos"]),
-        "truehdd 0.7.0 is too old, deew needs 0.7.1 or newer: update it with -gt",
+        "truehdd 0.7.1 is too old, deew needs 0.8.0 or newer: update it with -gt",
     );
     write_script(&env.path("bin/truehdd"), "#!/bin/sh\nexit 0\n");
     assert_error(
         &env.deew(&["-i", "atmos.thd", "-f", "ddp-atmos"]),
-        "can't read the version of truehdd, deew needs 0.7.1 or newer: update it with -gt",
+        "can't read the version of truehdd, deew needs 0.8.0 or newer: update it with -gt",
     );
 }
 
@@ -2830,7 +2936,7 @@ fn short_print_has_placeholders() {
     let out = env.deew(&["-i", "atmos.thd", "-f", "ac4-atmos"]);
     let text = stdout(&out);
     assert!(
-        text.contains("truehdd --log-format json decode --presentation 3 --json --progress --output-path [output] [input] && dee_ac4ajoc_encoder"),
+        text.contains("truehdd --log-format json decode --presentation 3 --json --progress --fill-gaps --output-path [output] [input] && dee_ac4ajoc_encoder"),
         "{text}"
     );
 }
@@ -3382,7 +3488,7 @@ fn container_truehd_is_piped_from_ffmpeg_into_truehdd() {
     assert!(env.out().join("atmos.ec3").exists());
     assert!(temp_is_empty(&env));
     let out = env.deew(&["-i", "atmos.mka", "-f", "ddp-atmos"]);
-    assert!(stdout(&out).contains("-i [input] -map 0:a:0 -c copy -f truehd - | truehdd --log-format json decode --presentation 3 --json --progress --output-path [output] -"));
+    assert!(stdout(&out).contains("-i [input] -map 0:a:0 -c copy -f truehd - | truehdd --log-format json decode --presentation 3 --json --progress --fill-gaps --output-path [output] -"));
 }
 
 #[test]
@@ -3398,7 +3504,7 @@ fn raw_truehd_goes_to_truehdd_directly() {
     );
     assert!(
         text.contains(
-            "truehdd --log-format json decode --presentation 3 --json --progress --output-path "
+            "truehdd --log-format json decode --presentation 3 --json --progress --fill-gaps --output-path "
         ),
         "{text}"
     );
@@ -3406,7 +3512,7 @@ fn raw_truehd_goes_to_truehdd_directly() {
     assert!(!env.path("bin").join("truehdd.stdin").exists());
     assert!(env.out().join("atmos.ec3").exists());
     let out = env.deew(&["-i", "atmos.thd", "-f", "ac4-atmos"]);
-    assert!(stdout(&out).contains("truehdd --log-format json decode --presentation 3 --json --progress --output-path [output] [input] && dee_ac4ajoc_encoder"));
+    assert!(stdout(&out).contains("truehdd --log-format json decode --presentation 3 --json --progress --fill-gaps --output-path [output] [input] && dee_ac4ajoc_encoder"));
 }
 
 #[test]
@@ -3512,6 +3618,7 @@ fn dtsx_file_goes_through_harletty_into_ddp_atmos() {
     );
     assert_eq!(decode.last().unwrap(), "x.dts");
     assert!(!has(&decode, "--warp-mode") && !has(&decode, "--progress"));
+    assert!(!has(&decode, "--fill-gaps"));
     assert!(env.truehdd_run().is_none());
     // from the .atmos on it is a TrueHD Atmos source
     let shim = env.dshim_run().unwrap();
@@ -3533,7 +3640,9 @@ fn dts_track_of_a_container_is_piped_into_harletty() {
     env.dts_mka("x.mka");
     for format in ["ddp-atmos", "thd-atmos", "ac4-atmos"] {
         let out = env.deew_env(
-            &["-i", "x.mka", "-f", format, "-wm", "loro", "-bc", "off"],
+            &[
+                "-i", "x.mka", "-f", format, "-wm", "loro", "-bc", "off", "-fg", "on",
+            ],
             &[("FAKE_SPATIAL", "auro")],
         );
         ok(&out);
@@ -3551,7 +3660,7 @@ fn dts_track_of_a_container_is_piped_into_harletty() {
         let decode = env.harletty_run("decode").unwrap();
         assert_eq!(decode.last().unwrap(), "-");
         assert_eq!(opt(&decode, "--warp-mode"), "loro");
-        assert!(has(&decode, "--bed-conform"));
+        assert!(has(&decode, "--bed-conform") && !has(&decode, "--fill-gaps"));
         assert_eq!(
             opt(&decode, "--output-path"),
             env.temp().join("x.wm-loro.bc").to_str().unwrap()
@@ -3770,7 +3879,7 @@ fn keep_log_writes_a_report() {
     assert!(html.contains("[==========&gt;] 100 %"));
     assert!(!html.contains("] 12 %"));
     // versions, settings
-    assert!(html.contains("6.7.0") && html.contains("0.7.1"));
+    assert!(html.contains("6.7.0") && html.contains("0.8.0"));
     assert!(html.contains("<td>DRC</td><td class=\"mono\">music_light</td>"));
     assert!(html.contains("-27 dB"));
     // output
@@ -3915,7 +4024,7 @@ fn thd_atmos_runs_dthd_through_dee_shim() {
     assert_eq!(opt(&args, "--input-format"), "atmos_mezz");
     assert_eq!(
         opt(&args, "-i"),
-        env.temp().join("atmos.atmos").to_str().unwrap()
+        env.temp().join("atmos.fg.atmos").to_str().unwrap()
     );
     assert_eq!(
         opt(&args, "-o"),
@@ -4971,13 +5080,13 @@ fn ac4_ims_from_truehd_atmos() {
     let truehdd = env.truehdd_run().unwrap();
     assert_eq!(
         opt(&truehdd, "--output-path"),
-        env.temp().join("atmos").to_str().unwrap()
+        env.temp().join("atmos.fg").to_str().unwrap()
     );
     let args = env.run("dee_ac4ims_encoder");
     assert_eq!(opt(&args, "--input-format"), "atmos_mezz");
     assert_eq!(
         opt(&args, "-i"),
-        env.temp().join("atmos.atmos").to_str().unwrap()
+        env.temp().join("atmos.fg.atmos").to_str().unwrap()
     );
     assert_eq!(opt(&args, "--add-silence"), "0.057333:0");
     assert!(!has(&args, "--temp-dir"));

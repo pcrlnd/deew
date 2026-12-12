@@ -117,6 +117,7 @@ describe("buildArgs", () => {
         surround3dbAttenuation: null,
         warpMode: "default",
         truehddBedConform: null,
+        truehddFillGaps: null,
         keepTemp: true,
         keepLog: true,
         measureOnly: true,
@@ -839,6 +840,7 @@ describe("-sps, -lpf and -s3a (config-tied toggles)", () => {
       lowPassFilter: true,
       surround3dbAttenuation: false,
       truehddBedConform: false,
+      truehddFillGaps: true,
       truehddWarpMode: "",
     })
     expect(
@@ -852,12 +854,13 @@ describe("-sps, -lpf and -s3a (config-tied toggles)", () => {
       lowPassFilter: true,
       surround3dbAttenuation: true,
       truehddBedConform: false,
+      truehddFillGaps: true,
       truehddWarpMode: "",
     })
   })
 })
 
-describe("-wm and -bc (truehdd options)", () => {
+describe("-wm, -bc and -fg (truehdd options)", () => {
   const flags = (
     o: Partial<Parameters<typeof opts>[0]>,
     ddFilterDefaults?: Parameters<typeof effectiveDdFilter>[2]
@@ -873,17 +876,23 @@ describe("-wm and -bc (truehdd options)", () => {
       ...PROGRAM_DD_FILTER_DEFAULTS,
       truehddWarpMode: "loro" as const,
       truehddBedConform: true,
+      truehddFillGaps: false,
     }
     expect(
       flags(
-        { format: "thd-atmos", warpMode: "loro", truehddBedConform: true },
+        {
+          format: "thd-atmos",
+          warpMode: "loro",
+          truehddBedConform: true,
+          truehddFillGaps: false,
+        },
         cfg
       )
     ).toEqual(["-f", "thd-atmos"])
     expect(flags({ format: "thd-atmos" }, cfg)).toEqual(["-f", "thd-atmos"])
   })
 
-  it("passes -wm and -bc when they differ from the config", () => {
+  it("passes -wm, -bc and -fg when they differ from the config", () => {
     expect(
       flags({
         format: "thd-atmos",
@@ -902,28 +911,60 @@ describe("-wm and -bc (truehdd options)", () => {
         cfg
       )
     ).toEqual(["-f", "ddp-atmos", "-bc", "off", "-wm", "warping"])
+    // -fg: the program default is on
+    expect(flags({ format: "thd-atmos", truehddFillGaps: true })).toEqual([
+      "-f",
+      "thd-atmos",
+    ])
+    expect(flags({ format: "thd-atmos", truehddFillGaps: false })).toEqual([
+      "-f",
+      "thd-atmos",
+      "-fg",
+      "off",
+    ])
+    expect(
+      flags(
+        { format: "thd-atmos", truehddFillGaps: true },
+        { ...PROGRAM_DD_FILTER_DEFAULTS, truehddFillGaps: false }
+      )
+    ).toEqual(["-f", "thd-atmos", "-fg", "on"])
+    expect(
+      flags(
+        { format: "thd-atmos", truehddFillGaps: false },
+        { ...PROGRAM_DD_FILTER_DEFAULTS, truehddFillGaps: true }
+      )
+    ).toEqual(["-f", "thd-atmos", "-fg", "off"])
   })
 
   it("is only enabled for the formats that use truehdd, or with -mo", () => {
     for (const format of applying) {
       expect(truehddOptionsApply(format, false)).toBe(true)
       expect(ddFilterApplies("truehddBedConform", format)).toBe(true)
+      expect(ddFilterApplies("truehddFillGaps", format)).toBe(true)
     }
     for (const format of others) {
       expect(truehddOptionsApply(format, false)).toBe(false)
       expect(ddFilterApplies("truehddBedConform", format)).toBe(false)
+      expect(ddFilterApplies("truehddFillGaps", format)).toBe(false)
       expect(truehddOptionsApply(format, true)).toBe(true)
       expect(ddFilterApplies("truehddBedConform", format, true)).toBe(true)
+      expect(ddFilterApplies("truehddFillGaps", format, true)).toBe(true)
     }
   })
 
   it("is never passed for the other formats, so the CLI never fails on it", () => {
     for (const format of others) {
       const args = buildArgs(
-        opts({ format, warpMode: "loro", truehddBedConform: true })
+        opts({
+          format,
+          warpMode: "loro",
+          truehddBedConform: true,
+          truehddFillGaps: false,
+        })
       )
       expect(args).not.toContain("-wm")
       expect(args).not.toContain("-bc")
+      expect(args).not.toContain("-fg")
     }
     // -mo takes them for any format
     expect(
@@ -933,9 +974,10 @@ describe("-wm and -bc (truehdd options)", () => {
           measureOnly: true,
           warpMode: "loro",
           truehddBedConform: true,
+          truehddFillGaps: false,
         })
       )
-    ).toEqual(["-f", "dd", "-bc", "on", "-wm", "loro", "-mo"])
+    ).toEqual(["-f", "dd", "-bc", "on", "-fg", "off", "-wm", "loro", "-mo"])
   })
 
   it("takes the config's values from the settings answer", () => {
@@ -943,13 +985,27 @@ describe("-wm and -bc (truehdd options)", () => {
       ddFilterDefaultsOf({
         truehddWarpMode: "prologiciix",
         truehddBedConform: true,
+        truehddFillGaps: false,
       })
-    ).toMatchObject({ truehddWarpMode: "prologiciix", truehddBedConform: true })
+    ).toMatchObject({
+      truehddWarpMode: "prologiciix",
+      truehddBedConform: true,
+      truehddFillGaps: false,
+    })
     expect(
-      ddFilterDefaultsOf({ truehddWarpMode: "x", truehddBedConform: "yes" })
-    ).toMatchObject({ truehddWarpMode: "", truehddBedConform: false })
+      ddFilterDefaultsOf({
+        truehddWarpMode: "x",
+        truehddBedConform: "yes",
+        truehddFillGaps: "no",
+      })
+    ).toMatchObject({
+      truehddWarpMode: "",
+      truehddBedConform: false,
+      truehddFillGaps: true,
+    })
     expect(DEFAULT_OPTIONS.warpMode).toBe("default")
     expect(DEFAULT_OPTIONS.truehddBedConform).toBeNull()
+    expect(DEFAULT_OPTIONS.truehddFillGaps).toBeNull()
   })
 })
 

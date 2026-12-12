@@ -276,7 +276,7 @@ pub fn parse_shim_version(output: &str) -> Option<String> {
 /// reads raw PCM, through a pipe too.
 pub const MIN_SHIM: [u64; 3] = [0, 5, 0];
 /// The oldest truehdd deew works with.
-pub const MIN_TRUEHDD: [u64; 3] = [0, 7, 1];
+pub const MIN_TRUEHDD: [u64; 3] = [0, 8, 0];
 /// The oldest harletty deew works with (the first release with `info --json`,
 /// `taxonomy` and the DTS input of `decode`).
 pub const MIN_HARLETTY: [u64; 3] = [0, 9, 0];
@@ -491,10 +491,10 @@ mod tests {
             check_min_version(&found("0.2.1+gc1141a0"), MIN_SHIM),
             Err(Some("0.2.1+gc1141a0".to_string()))
         );
-        assert_eq!(check_min_version(&found("0.7.1"), MIN_TRUEHDD), Ok(()));
+        assert_eq!(check_min_version(&found("0.8.0"), MIN_TRUEHDD), Ok(()));
         assert_eq!(
-            check_min_version(&found("0.7.0"), MIN_TRUEHDD),
-            Err(Some("0.7.0".to_string()))
+            check_min_version(&found("0.7.1"), MIN_TRUEHDD),
+            Err(Some("0.7.1".to_string()))
         );
         assert_eq!(check_min_version(&Version::NotFound, MIN_SHIM), Err(None));
         assert_eq!(

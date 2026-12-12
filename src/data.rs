@@ -129,6 +129,7 @@ pub enum ErrorKind {
     Surround3dbFormat,
     WarpModeFormat,
     BedConformFormat,
+    FillGapsFormat,
     WarpMode,
     PipeMode,
     OnOff,
@@ -224,6 +225,9 @@ impl ErrorKind {
             Self::BedConformFormat => {
                 "[bold yellow]-bc[/bold yellow]/[bold yellow]--bed-conform[/bold yellow] only works for [bold yellow]DDP Atmos[/bold yellow], [bold yellow]TrueHD Atmos[/bold yellow], [bold yellow]AC4 Atmos[/bold yellow], [bold yellow]AC4 IMS[/bold yellow] and [bold yellow]-mo[/bold yellow]."
             }
+            Self::FillGapsFormat => {
+                "[bold yellow]-fg[/bold yellow]/[bold yellow]--fill-gaps[/bold yellow] only works for [bold yellow]DDP Atmos[/bold yellow], [bold yellow]TrueHD Atmos[/bold yellow], [bold yellow]AC4 Atmos[/bold yellow], [bold yellow]AC4 IMS[/bold yellow] and [bold yellow]-mo[/bold yellow]."
+            }
             Self::WarpMode => {
                 "[bold yellow]-wm[/bold yellow]/[bold yellow]--warp-mode[/bold yellow] can only be [bold yellow]normal[/bold yellow], [bold yellow]warping[/bold yellow], [bold yellow]prologiciix[/bold yellow] or [bold yellow]loro[/bold yellow]."
             }
@@ -231,7 +235,7 @@ impl ErrorKind {
                 "[bold yellow]-p[/bold yellow]/[bold yellow]--pipe[/bold yellow] can only be [bold yellow]auto[/bold yellow], [bold yellow]always[/bold yellow] or [bold yellow]never[/bold yellow]."
             }
             Self::OnOff => {
-                "[bold yellow]-sps[/bold yellow], [bold yellow]-lpf[/bold yellow], [bold yellow]-s3a[/bold yellow] and [bold yellow]-bc[/bold yellow] can only be [bold yellow]on[/bold yellow] or [bold yellow]off[/bold yellow]."
+                "[bold yellow]-sps[/bold yellow], [bold yellow]-lpf[/bold yellow], [bold yellow]-s3a[/bold yellow], [bold yellow]-bc[/bold yellow] and [bold yellow]-fg[/bold yellow] can only be [bold yellow]on[/bold yellow] or [bold yellow]off[/bold yellow]."
             }
             Self::Ac4Drc => {
                 "DRC [bold yellow]none[/bold yellow] is not supported for AC4 encoding (AC4 Atmos supports it)."
@@ -252,10 +256,10 @@ impl ErrorKind {
                 "can't read the version of dee_shim, deew needs 0.5.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::TruehddOld => {
-                "truehdd [bold yellow]🤠[/bold yellow] is too old, deew needs 0.7.1 or newer: update it with [bold yellow]-gt[/bold yellow]"
+                "truehdd [bold yellow]🤠[/bold yellow] is too old, deew needs 0.8.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::TruehddVersion => {
-                "can't read the version of truehdd, deew needs 0.7.1 or newer: update it with [bold yellow]-gt[/bold yellow]"
+                "can't read the version of truehdd, deew needs 0.8.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::HarlettyMissing => {
                 "[bold yellow]harletty[/bold yellow] is required for DTS:X and Auro-3D sources of the Atmos formats and AC-4 IMS (to read and decode them), put harletty next to deew or in your PATH, or get it with [bold yellow]-gt[/bold yellow] (https://github.com/harletty/harletty-bridge)"

@@ -7,7 +7,7 @@
 - ffmpeg
 - ffprobe
 - [Dolby Encoding Engine 6.7](https://customer.dolby.com/content-creation-and-delivery/dolby-encoding-engine-v670)
-- [truehdd](https://github.com/truehdd/truehdd) 0.7.1 vagy újabb (csak az Atmos formátumok TrueHD Atmos forrásához: `ddp-atmos`, `thd-atmos`, `ac4-atmos`, `ac4-ims`; az Atmos masterekhez nem kell)
+- [truehdd](https://github.com/truehdd/truehdd) 0.8.0 vagy újabb (csak az Atmos formátumok TrueHD Atmos forrásához: `ddp-atmos`, `thd-atmos`, `ac4-atmos`, `ac4-ims`; az Atmos masterekhez nem kell)
 - [dee_shim](https://github.com/truehdd/dee-shim) 0.4.0 vagy újabb (csak a `ddp-atmos`-hoz, a `thd-atmos`-hoz, a TrueHD `none` DRC-hez és 96 kHz-hez, a 7.1 DDP standard profiljához, a 7.0 DDP-hez, az 5.0 DD-hez és DDP-hez és a 7.1/7.0 `-mo`-hoz); ha régebbi, deew nem indítja el a truehdd-t vagy dee_shim-et igénylő feladatot, a `deew -gt` lecseréli őket a legújabbra
   - told a deew mellé vagy a PATH-ba
   - a `ddp-atmos` és a `thd-atmos` használja, hogy a DEE ne simítsa másodszor is a TrueHD dekódolás objektumpozícióit, a TrueHD `none` DRC-vel (ez az alapértelmezett) azért, mert a TrueHD encodernek nincs `none` DRC presetje

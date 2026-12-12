@@ -359,7 +359,7 @@ async fn settings_report_the_dd_filter_defaults_of_the_config() {
     let config = dir.path().join("config.toml");
     std::fs::write(
         &config,
-        "config_version = 2\n[defaults]\nsurround_phase_shift = false\nlow_pass_filter = 'x'\nsurround_3db_attenuation = true\ntruehdd_warp_mode = 'prologiciix'\ntruehdd_bed_conform = true\noutput_template = '{stem}.{lang}'\n",
+        "config_version = 2\n[defaults]\nsurround_phase_shift = false\nlow_pass_filter = 'x'\nsurround_3db_attenuation = true\ntruehdd_warp_mode = 'prologiciix'\ntruehdd_bed_conform = true\ntruehdd_fill_gaps = false\noutput_template = '{stem}.{lang}'\n",
     )
     .unwrap();
     let app = router(state_with_config(false, &config));
@@ -371,6 +371,7 @@ async fn settings_report_the_dd_filter_defaults_of_the_config() {
     assert_eq!(json["surround3dbAttenuation"], true);
     assert_eq!(json["truehddWarpMode"], "prologiciix");
     assert_eq!(json["truehddBedConform"], true);
+    assert_eq!(json["truehddFillGaps"], false);
     assert_eq!(json["outputTemplate"], "{stem}.{lang}");
 }
 
@@ -388,7 +389,7 @@ async fn settings_round_trip() {
         .unwrap_or_default();
     assert_eq!(
         body_json(r).await,
-        serde_json::json!({"progress": "cli", "output": "", "toInput": false, "scaling": 100, "useSystemFont": false, "theme": "system", "minimumOutputHeight": 320, "titleBar": "custom", "defaultOutput": home, "defaultDdpMode": "standard", "defaultDdpAtmosMode": "streaming", "defaultAc4ImsMode": "general", "surroundPhaseShift": true, "lowPassFilter": true, "surround3dbAttenuation": false, "truehddWarpMode": "", "truehddBedConform": false, "outputTemplate": "{stem}", "translocated": false})
+        serde_json::json!({"progress": "cli", "output": "", "toInput": false, "scaling": 100, "useSystemFont": false, "theme": "system", "minimumOutputHeight": 320, "titleBar": "custom", "defaultOutput": home, "defaultDdpMode": "standard", "defaultDdpAtmosMode": "streaming", "defaultAc4ImsMode": "general", "surroundPhaseShift": true, "lowPassFilter": true, "surround3dbAttenuation": false, "truehddWarpMode": "", "truehddBedConform": false, "truehddFillGaps": true, "outputTemplate": "{stem}", "translocated": false})
     );
 
     // an extra defaultOutput is ignored, a missing output means empty
@@ -404,7 +405,7 @@ async fn settings_round_trip() {
     let r = send(&app, get("/api/settings").body(Body::empty()).unwrap()).await;
     assert_eq!(
         body_json(r).await,
-        serde_json::json!({"progress": "native", "output": "", "toInput": false, "scaling": 100, "useSystemFont": false, "theme": "system", "minimumOutputHeight": 320, "titleBar": "custom", "defaultOutput": home, "defaultDdpMode": "standard", "defaultDdpAtmosMode": "streaming", "defaultAc4ImsMode": "general", "surroundPhaseShift": true, "lowPassFilter": true, "surround3dbAttenuation": false, "truehddWarpMode": "", "truehddBedConform": false, "outputTemplate": "{stem}", "translocated": false})
+        serde_json::json!({"progress": "native", "output": "", "toInput": false, "scaling": 100, "useSystemFont": false, "theme": "system", "minimumOutputHeight": 320, "titleBar": "custom", "defaultOutput": home, "defaultDdpMode": "standard", "defaultDdpAtmosMode": "streaming", "defaultAc4ImsMode": "general", "surroundPhaseShift": true, "lowPassFilter": true, "surround3dbAttenuation": false, "truehddWarpMode": "", "truehddBedConform": false, "truehddFillGaps": true, "outputTemplate": "{stem}", "translocated": false})
     );
 
     let body =
@@ -422,7 +423,7 @@ async fn settings_round_trip() {
     let r = send(&app, get("/api/settings").body(Body::empty()).unwrap()).await;
     assert_eq!(
         body_json(r).await,
-        serde_json::json!({"progress": "cli", "output": "C:\\Users\\pc\\Music", "toInput": true, "scaling": 100, "useSystemFont": false, "theme": "system", "minimumOutputHeight": 320, "titleBar": "custom", "defaultOutput": home, "defaultDdpMode": "standard", "defaultDdpAtmosMode": "streaming", "defaultAc4ImsMode": "general", "surroundPhaseShift": true, "lowPassFilter": true, "surround3dbAttenuation": false, "truehddWarpMode": "", "truehddBedConform": false, "outputTemplate": "{stem}", "translocated": false})
+        serde_json::json!({"progress": "cli", "output": "C:\\Users\\pc\\Music", "toInput": true, "scaling": 100, "useSystemFont": false, "theme": "system", "minimumOutputHeight": 320, "titleBar": "custom", "defaultOutput": home, "defaultDdpMode": "standard", "defaultDdpAtmosMode": "streaming", "defaultAc4ImsMode": "general", "surroundPhaseShift": true, "lowPassFilter": true, "surround3dbAttenuation": false, "truehddWarpMode": "", "truehddBedConform": false, "truehddFillGaps": true, "outputTemplate": "{stem}", "translocated": false})
     );
 }
 

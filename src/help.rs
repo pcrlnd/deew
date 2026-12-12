@@ -11,7 +11,7 @@ const RAW_HELP: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     r#"
 
-[yellow]USAGE[/yellow]: [bold cyan]deew[/bold cyan] [[green]-h[/green]] [[green]-fh[/green]] [[green]-v[/green]] [[green]-u[/green] [[bold color(231)]all[/bold color(231)]]] [[green]-i[/green] [[bold color(231)]INPUT[/bold color(231)] ...]] [[green]-ti[/green] [bold color(231)]INDEX[/bold color(231)]] [[green]-o[/green] [bold color(231)]DIRECTORY[/bold color(231)]] [[green]-oi[/green]] [[green]-on[/green] [bold color(231)]NAME[/bold color(231)]]<< [[green]-ot[/green] [bold color(231)]TEMPLATE[/bold color(231)]]>> [[green]-f[/green] [bold color(231)]FORMAT[/bold color(231)]]<< [[green]--ddp-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ddp-atmos-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ac4-ims-mode[/green] [bold color(231)]MODE[/bold color(231)]]>> [[green]-b[/green] [bold color(231)]BITRATE[/bold color(231)]] [[green]-dm[/green] [bold color(231)]CHANNELS[/bold color(231)]]<< [[green]-dl[/green]]>><< [[green]-sps[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-lpf[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-s3a[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-wm[/green] [bold color(231)]MODE[/bold color(231)]] [[green]-bc[/green] [bold color(231)]SWITCH[/bold color(231)]]>> [[green]-d[/green] [bold color(231)]DELAY[/bold color(231)]] [[green]-r[/green] [bold color(231)]DRC[/bold color(231)]] [[green]-dn[/green] [bold color(231)]DIALNORM[/bold color(231)]]<< [[green]-in[/green] [bold color(231)]NUMBER[/bold color(231)]]>><< [[green]-p[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]-tp[/green] [bold color(231)]DIRECTORY[/bold color(231)]]>> [[green]-k[/green]]<< [[green]-kl[/green]]>> [[green]-mo[/green]] [[green]-lb[/green]]<< [[green]-la[/green]]>> [[green]-np[/green]]<< [[green]-pl[/green]]>> [[green]-cl[/green]] [[green]-c[/green]] [[green]-gc[/green]] [[green]-gt[/green]]
+[yellow]USAGE[/yellow]: [bold cyan]deew[/bold cyan] [[green]-h[/green]] [[green]-fh[/green]] [[green]-v[/green]] [[green]-u[/green] [[bold color(231)]all[/bold color(231)]]] [[green]-i[/green] [[bold color(231)]INPUT[/bold color(231)] ...]] [[green]-ti[/green] [bold color(231)]INDEX[/bold color(231)]] [[green]-o[/green] [bold color(231)]DIRECTORY[/bold color(231)]] [[green]-oi[/green]] [[green]-on[/green] [bold color(231)]NAME[/bold color(231)]]<< [[green]-ot[/green] [bold color(231)]TEMPLATE[/bold color(231)]]>> [[green]-f[/green] [bold color(231)]FORMAT[/bold color(231)]]<< [[green]--ddp-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ddp-atmos-mode[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]--ac4-ims-mode[/green] [bold color(231)]MODE[/bold color(231)]]>> [[green]-b[/green] [bold color(231)]BITRATE[/bold color(231)]] [[green]-dm[/green] [bold color(231)]CHANNELS[/bold color(231)]]<< [[green]-dl[/green]]>><< [[green]-sps[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-lpf[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-s3a[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-wm[/green] [bold color(231)]MODE[/bold color(231)]] [[green]-bc[/green] [bold color(231)]SWITCH[/bold color(231)]] [[green]-fg[/green] [bold color(231)]SWITCH[/bold color(231)]]>> [[green]-d[/green] [bold color(231)]DELAY[/bold color(231)]] [[green]-r[/green] [bold color(231)]DRC[/bold color(231)]] [[green]-dn[/green] [bold color(231)]DIALNORM[/bold color(231)]]<< [[green]-in[/green] [bold color(231)]NUMBER[/bold color(231)]]>><< [[green]-p[/green] [bold color(231)]MODE[/bold color(231)]]>><< [[green]-tp[/green] [bold color(231)]DIRECTORY[/bold color(231)]]>> [[green]-k[/green]]<< [[green]-kl[/green]]>> [[green]-mo[/green]] [[green]-lb[/green]]<< [[green]-la[/green]]>> [[green]-np[/green]]<< [[green]-pl[/green]]>> [[green]-cl[/green]] [[green]-c[/green]] [[green]-gc[/green]] [[green]-gt[/green]]
 
 [yellow]FLAGS[/yellow]:
   [green]-h[/green], [green]--help[/green]                show this help message.
@@ -93,6 +93,11 @@ const RAW_HELP: &str = concat!(
 ~                            truehdd's bed conformance, for Atmos sources whose bed comes out as objects
 ~                            DTS:X and Auro-3D sources are always conformed
 ~                            config: [bold color(231)]truehdd_bed_conform[/bold color(231)]
+~  [green]-fg[/green], [green]--fill-gaps[/green] [bold color(231)]SWITCH[/bold color(231)]
+~                            [underline magenta]options:[/underline magenta] [bold color(231)]on[/bold color(231)] / [bold color(231)]off[/bold color(231)]
+~                            [underline magenta]default:[/underline magenta] [bold color(231)]on[/bold color(231)]
+~                            fills missing time of TrueHD Atmos sources (a remux can drop audio at a seamless branch, at most 75 ms each) with silence to keep them in sync
+~                            config: [bold color(231)]truehdd_fill_gaps[/bold color(231)]
   [green]-d[/green], [green]--delay[/green] [bold color(231)]DELAY[/bold color(231)]         [underline magenta]examples:[/underline magenta] [bold color(231)]-5.1ms[/bold color(231)], [bold color(231)]+1,52s[/bold color(231)], [bold color(231)]-24@pal[/bold color(231)], [bold color(231)]+10@24000/1001[/bold color(231)]
                             [underline magenta]default:[/underline magenta] [bold color(231)]0ms[/bold color(231)] or parsed from filename
                             specifies delay as ms, s or frame@FPS
@@ -417,10 +422,13 @@ mod tests {
             "-s3a",
             "-wm",
             "-bc",
+            "-fg",
             "--warp-mode",
             "--bed-conform",
+            "--fill-gaps",
             "truehdd_warp_mode",
             "truehdd_bed_conform",
+            "truehdd_fill_gaps",
             "--surround-phase-shift",
             "surround_3db_attenuation",
         ] {
@@ -433,7 +441,7 @@ mod tests {
             assert!(!text.contains(['~', '!', '<', '>']));
         }
         assert!(full.contains(
-            "[-dl] [-sps SWITCH] [-lpf SWITCH] [-s3a SWITCH] [-wm MODE] [-bc SWITCH] [-d DELAY]"
+            "[-dl] [-sps SWITCH] [-lpf SWITCH] [-s3a SWITCH] [-wm MODE] [-bc SWITCH] [-fg SWITCH] [-d DELAY]"
         ));
         assert!(basic.contains("[-dm CHANNELS] [-d DELAY]"));
         for flag in [
@@ -457,7 +465,7 @@ mod tests {
         }
         // everything else is the same
         let rows = |t: &str| t.lines().filter(|l| l.starts_with("  -")).count();
-        assert_eq!(rows(&full), rows(&basic) + 16);
+        assert_eq!(rows(&full), rows(&basic) + 17);
     }
 
     #[test]

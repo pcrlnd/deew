@@ -1,3 +1,10 @@
+# deew 5.9.0 - 2026.12.12.:
+- new `-fg, --fill-gaps on|off` (listed in `-fh`, config: `truehdd_fill_gaps`), on by default: missing time in a TrueHD Atmos source (a remux can drop audio at a seamless branch, damaged frames can be skipped) is filled with silence, at most 75 ms at each place, so the output stays in sync; a warning shows how much was filled
+- truehdd 0.8.0 or newer is required (`-gt` downloads it): about twice as fast TrueHD Atmos decoding, and it can fill missing time (`--fill-gaps`)
+
+# deew-gui/web 1.4.0 - 2026.12.12.:
+- new "Fill gaps" checkbox (`-fg`), it shows the config's value (`truehdd_fill_gaps`, on by default) and works for the same formats as "Bed conform"
+
 # deew 5.8.1 - 2026.12.10.:
 - `-gt`: ffmpeg comes from the `latest` release of [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (the repo moved from BtbN), the newest release there holds only autobuilds with names `-gt` couldn't use
 

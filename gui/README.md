@@ -164,9 +164,10 @@ DD/DDP/DDP Atmos, `-lpf` for DD/DDP only and `-s3a` for DD/DDP/TrueHD (the CLI
 asks first for TrueHD, because the output won't be identical to the source, and
 the question appears in the prompt pop-up / terminal); elsewhere they are greyed out.
 
-The "Warp mode" select (`-wm`) and the "Bed conform" checkbox (`-bc`) show the
-config's values (`defaults.truehdd_warp_mode`, `defaults.truehdd_bed_conform`) in the same way; they
-are for DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only, elsewhere
+The "Warp mode" select (`-wm`), the "Bed conform" checkbox (`-bc`) and the "Fill gaps"
+checkbox (`-fg`) show the config's values (`defaults.truehdd_warp_mode`,
+`defaults.truehdd_bed_conform`, `defaults.truehdd_fill_gaps`; fill gaps is on by default) in the
+same way; they are for DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only, elsewhere
 they are greyed out.
 
 The "Output name" field (`-on`) names the output of a single input file (greyed

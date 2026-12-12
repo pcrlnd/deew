@@ -296,6 +296,8 @@ pub struct Validated {
     pub warp_mode: Option<WarpMode>,
     /// `-bc`; `None` leaves it to the config's `truehdd_bed_conform`.
     pub bed_conform: Option<bool>,
+    /// `-fg`; `None` leaves it to the config's `truehdd_fill_gaps`.
+    pub fill_gaps: Option<bool>,
     /// `-p`; `None` leaves it to the config's `pipe`.
     pub pipe_mode: Option<PipeMode>,
 }
@@ -331,7 +333,11 @@ pub fn validate_args(args: &Args, modes: &DefaultModes) -> Result<Validated, Fai
     // `-mo` measures the source: the format and the encoding options are ignored
     if args.measure_only {
         // a TrueHD Atmos source is decoded by truehdd for the measurement
-        let (warp_mode, bed_conform) = truehdd_options(args)?;
+        let TruehddOptions {
+            warp_mode,
+            bed_conform,
+            fill_gaps,
+        } = truehdd_options(args)?;
         return Ok(Validated {
             format: Format::Ddp,
             downmix: None,
@@ -346,6 +352,7 @@ pub fn validate_args(args: &Args, modes: &DefaultModes) -> Result<Validated, Fai
             surround_3db_attenuation: None,
             warp_mode,
             bed_conform,
+            fill_gaps,
             pipe_mode,
         });
     }
@@ -405,12 +412,6 @@ pub fn validate_args(args: &Args, modes: &DefaultModes) -> Result<Validated, Fai
     if dialnorm != 0 && !format.has_dialnorm() {
         return Err(Fail::new(ErrorKind::DialnormFormat));
     }
-    let on_off = |v: &Option<String>| match v.as_deref().map(str::to_lowercase).as_deref() {
-        None => Ok(None),
-        Some("on") => Ok(Some(true)),
-        Some("off") => Ok(Some(false)),
-        Some(_) => Err(Fail::new(ErrorKind::OnOff)),
-    };
     let surround_phase_shift = on_off(&args.surround_phase_shift)?;
     let low_pass_filter = on_off(&args.low_pass_filter)?;
     let surround_3db_attenuation = on_off(&args.surround_3db_attenuation)?;
@@ -423,12 +424,19 @@ pub fn validate_args(args: &Args, modes: &DefaultModes) -> Result<Validated, Fai
     if surround_3db_attenuation.is_some() && !format.has_surround_3db() {
         return Err(Fail::new(ErrorKind::Surround3dbFormat));
     }
-    let (warp_mode, bed_conform) = truehdd_options(args)?;
+    let TruehddOptions {
+        warp_mode,
+        bed_conform,
+        fill_gaps,
+    } = truehdd_options(args)?;
     if warp_mode.is_some() && !format.has_truehdd() {
         return Err(Fail::new(ErrorKind::WarpModeFormat));
     }
     if bed_conform.is_some() && !format.has_truehdd() {
         return Err(Fail::new(ErrorKind::BedConformFormat));
+    }
+    if fill_gaps.is_some() && !format.has_truehdd() {
+        return Err(Fail::new(ErrorKind::FillGapsFormat));
     }
     Ok(Validated {
         format,
@@ -444,28 +452,41 @@ pub fn validate_args(args: &Args, modes: &DefaultModes) -> Result<Validated, Fai
         surround_3db_attenuation,
         warp_mode,
         bed_conform,
+        fill_gaps,
         pipe_mode,
     })
 }
 
-/// `-wm` and `-bc` (the format is checked by the caller).
-fn truehdd_options(args: &Args) -> Result<(Option<WarpMode>, Option<bool>), Fail> {
+/// An on/off option value (case-insensitive); `None` when it is not given.
+fn on_off(v: &Option<String>) -> Result<Option<bool>, Fail> {
+    match v.as_deref().map(str::to_lowercase).as_deref() {
+        None => Ok(None),
+        Some("on") => Ok(Some(true)),
+        Some("off") => Ok(Some(false)),
+        Some(_) => Err(Fail::new(ErrorKind::OnOff)),
+    }
+}
+
+/// `-wm`, `-bc` and `-fg` as given.
+struct TruehddOptions {
+    warp_mode: Option<WarpMode>,
+    bed_conform: Option<bool>,
+    fill_gaps: Option<bool>,
+}
+
+/// Reads `-wm`, `-bc` and `-fg` (the format is checked by the caller).
+fn truehdd_options(args: &Args) -> Result<TruehddOptions, Fail> {
     let warp_mode = match args.warp_mode.as_deref() {
         Some(m) => Some(WarpMode::parse(m).ok_or(Fail::new(ErrorKind::WarpMode))?),
         None => None,
     };
-    let bed_conform = match args
-        .bed_conform
-        .as_deref()
-        .map(str::to_lowercase)
-        .as_deref()
-    {
-        None => None,
-        Some("on") => Some(true),
-        Some("off") => Some(false),
-        Some(_) => return Err(Fail::new(ErrorKind::OnOff)),
-    };
-    Ok((warp_mode, bed_conform))
+    let bed_conform = on_off(&args.bed_conform)?;
+    let fill_gaps = on_off(&args.fill_gaps)?;
+    Ok(TruehddOptions {
+        warp_mode,
+        bed_conform,
+        fill_gaps,
+    })
 }
 
 /// What the probed inputs have in common, and their bit depths.
@@ -1358,20 +1379,27 @@ mod tests {
             let v = validate_args_d(&args(|a| {
                 a.format = format.into();
                 a.warp_mode = Some("LoRo".into());
-                a.bed_conform = Some("ON".into())
+                a.bed_conform = Some("ON".into());
+                a.fill_gaps = Some("ON".into())
             }))
             .unwrap();
             assert_eq!(v.warp_mode, Some(WarpMode::Loro), "{format}");
             assert_eq!(v.bed_conform, Some(true), "{format}");
+            assert_eq!(v.fill_gaps, Some(true), "{format}");
         }
         let v = validate_args_d(&args(|a| {
             a.format = "thd-atmos".into();
-            a.bed_conform = Some("off".into())
+            a.bed_conform = Some("off".into());
+            a.fill_gaps = Some("off".into())
         }))
         .unwrap();
         assert_eq!((v.warp_mode, v.bed_conform), (None, Some(false)));
+        assert_eq!(v.fill_gaps, Some(false));
         let v = validate_args_d(&Args::default()).unwrap();
-        assert_eq!((v.warp_mode, v.bed_conform), (None, None));
+        assert_eq!(
+            (v.warp_mode, v.bed_conform, v.fill_gaps),
+            (None, None, None)
+        );
         for format in ["dd", "ddp", "thd", "ac4", "aac"] {
             let e = validate_args_d(&args(|a| {
                 a.format = format.into();
@@ -1385,6 +1413,12 @@ mod tests {
             }))
             .unwrap_err();
             assert_eq!(e.kind, ErrorKind::BedConformFormat, "{format}");
+            let e = validate_args_d(&args(|a| {
+                a.format = format.into();
+                a.fill_gaps = Some("on".into())
+            }))
+            .unwrap_err();
+            assert_eq!(e.kind, ErrorKind::FillGapsFormat, "{format}");
         }
         // -mo decodes a TrueHD Atmos source with truehdd, any format
         for format in ["dd", "thd", "aac"] {
@@ -1392,11 +1426,13 @@ mod tests {
                 a.measure_only = true;
                 a.format = format.into();
                 a.warp_mode = Some("warping".into());
-                a.bed_conform = Some("on".into())
+                a.bed_conform = Some("on".into());
+                a.fill_gaps = Some("off".into())
             }))
             .unwrap();
             assert_eq!(v.warp_mode, Some(WarpMode::Warping), "{format}");
             assert_eq!(v.bed_conform, Some(true), "{format}");
+            assert_eq!(v.fill_gaps, Some(false), "{format}");
         }
     }
 
@@ -1411,6 +1447,12 @@ mod tests {
         let e = validate_args_d(&args(|a| {
             a.format = "ddp-atmos".into();
             a.bed_conform = Some("maybe".into())
+        }))
+        .unwrap_err();
+        assert_eq!(e.kind, ErrorKind::OnOff);
+        let e = validate_args_d(&args(|a| {
+            a.format = "ddp-atmos".into();
+            a.fill_gaps = Some("maybe".into())
         }))
         .unwrap_err();
         assert_eq!(e.kind, ErrorKind::OnOff);
@@ -1449,6 +1491,7 @@ mod tests {
             (|a: &mut Args| a.surround_phase_shift = Some("yes".into())) as fn(&mut Args),
             |a| a.low_pass_filter = Some("1".into()),
             |a| a.surround_3db_attenuation = Some("".into()),
+            |a| a.fill_gaps = Some("2".into()),
         ] {
             let e = validate_args_d(&args(set)).unwrap_err();
             assert_eq!(e.kind, ErrorKind::OnOff);

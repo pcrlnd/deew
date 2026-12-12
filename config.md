@@ -12,7 +12,7 @@ The config file is `config.toml`, next to the deew executable. Everything in it 
   [pipe](#pipe), [max_instances](#max_instances), [temp_path](#temp_path), [output_path](#output_path), [output_to_input](#output_to_input), [output_template](#output_template),
   [ddp_mode](#ddp_mode), [ddp_atmos_mode](#ddp_atmos_mode), [ac4_ims_mode](#ac4_ims_mode),
   [surround_phase_shift](#surround_phase_shift), [surround_3db_attenuation](#surround_3db_attenuation), [low_pass_filter](#low_pass_filter),
-  [truehdd_warp_mode](#truehdd_warp_mode), [truehdd_bed_conform](#truehdd_bed_conform)
+  [truehdd_warp_mode](#truehdd_warp_mode), [truehdd_bed_conform](#truehdd_bed_conform), [truehdd_fill_gaps](#truehdd_fill_gaps)
 - [\[defaults.bitrates\]](#defaultsbitrates)
 - [\[gui_web\]](#gui_web) and [\[gui_web.web_users\]](#gui_webweb_users)
 
@@ -164,6 +164,11 @@ Override for one run: `-wm` / `--warp-mode`.
 `truehdd_bed_conform = false`
 
 truehdd's bed conformance, for TrueHD Atmos sources whose bed comes out as objects. `true` turns it on. DTS:X and Auro-3D sources (harletty) are always conformed, this key does not change that. Default: `false`. Override for one run: `-bc on|off`.
+
+### truehdd_fill_gaps
+`truehdd_fill_gaps = true`
+
+Fills missing time in TrueHD Atmos sources with silence, so the audio stays in sync with the video: a remux can drop audio at a seamless branch, and damaged frames can be skipped. At most 75 ms is filled at each place, and deew shows a warning with how much was filled. `false` turns it off: useful when unrelated streams were joined, where a join can look like a gap by chance. DTS:X and Auro-3D sources (harletty) are not affected. Default: `true`. Override for one run: `-fg on|off`.
 
 ## [defaults.bitrates]
 The default bitrate (kbps) of each format and layout, used when you don't give `-b`:

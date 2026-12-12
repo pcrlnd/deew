@@ -44,6 +44,8 @@ pub struct Args {
     pub warp_mode: Option<String>,
     /// `-bc on|off` (raw)
     pub bed_conform: Option<String>,
+    /// `-fg on|off` (raw)
+    pub fill_gaps: Option<String>,
     pub measure_only: bool,
     pub list_bitrates: bool,
     pub long_argument: bool,
@@ -93,6 +95,7 @@ impl Default for Args {
             surround_3db_attenuation: None,
             warp_mode: None,
             bed_conform: None,
+            fill_gaps: None,
             measure_only: false,
             list_bitrates: false,
             long_argument: false,
@@ -151,6 +154,7 @@ const OPTIONS: &[(&str, &str, Kind)] = &[
     ("-s3a", "--surround-3db-attenuation", Kind::Str),
     ("-wm", "--warp-mode", Kind::Str),
     ("-bc", "--bed-conform", Kind::Str),
+    ("-fg", "--fill-gaps", Kind::Str),
     // hidden alias of `-sps off`
     ("-d", "--delay", Kind::Str),
     ("-r", "--drc", Kind::Str),
@@ -348,6 +352,7 @@ fn set_str(args: &mut Args, long: &str, v: String) {
         "--surround-3db-attenuation" => args.surround_3db_attenuation = Some(v),
         "--warp-mode" => args.warp_mode = Some(v),
         "--bed-conform" => args.bed_conform = Some(v),
+        "--fill-gaps" => args.fill_gaps = Some(v),
         _ => unreachable!("not a string option: {long}"),
     }
 }
@@ -567,6 +572,7 @@ mod tests {
         assert!(a.surround_phase_shift.is_none() && a.low_pass_filter.is_none());
         assert!(a.surround_3db_attenuation.is_none());
         assert!(a.warp_mode.is_none() && a.bed_conform.is_none());
+        assert!(a.fill_gaps.is_none());
         assert!(a.ddp_mode.is_none() && a.ddp_atmos_mode.is_none() && a.ac4_ims_mode.is_none());
         assert!(!a.list_bitrates && !a.long_argument && !a.no_prompt && !a.print_logos);
         assert!(!a.changelog && !a.get_tools && !a.config && !a.generate_config);
@@ -617,12 +623,17 @@ mod tests {
         assert_eq!(ok(&["-bc", "on"]).bed_conform, some("on"));
         assert_eq!(ok(&["--bed-conform", "OFF"]).bed_conform, some("OFF"));
         assert_eq!(ok(&["--bed-conform=on"]).bed_conform, some("on"));
+        assert_eq!(ok(&["-fg", "on"]).fill_gaps, some("on"));
+        assert_eq!(ok(&["--fill-gaps", "OFF"]).fill_gaps, some("OFF"));
+        assert_eq!(ok(&["--fill-gaps=on"]).fill_gaps, some("on"));
         let a = ok(&[]);
-        assert!(a.warp_mode.is_none() && a.bed_conform.is_none());
+        assert!(a.warp_mode.is_none() && a.bed_conform.is_none() && a.fill_gaps.is_none());
         assert!(err(&["-wm"]).contains("expected one argument"));
         assert!(err(&["-bc", "-k"]).contains("expected one argument"));
+        assert!(err(&["-fg", "-k"]).contains("expected one argument"));
         // bad values are rejected later
         assert_eq!(ok(&["-bc", "maybe"]).bed_conform, some("maybe"));
+        assert_eq!(ok(&["-fg", "maybe"]).fill_gaps, some("maybe"));
     }
 
     #[test]

@@ -327,6 +327,8 @@ export interface LoadedGuiSettings extends GuiSettings {
   truehddWarpMode: string
   /** `truehdd_bed_conform` of the config (false when missing). */
   truehddBedConform: boolean
+  /** `truehdd_fill_gaps` of the config (true when missing). */
+  truehddFillGaps: boolean
   /** `output.template` of the config (`{stem}` when missing). */
   outputTemplate: string
 }

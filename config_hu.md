@@ -12,7 +12,7 @@ A config fájl a `config.toml`, a deew futtatható fájlja mellett. Minden benne
   [pipe](#pipe), [max_instances](#max_instances), [temp_path](#temp_path), [output_path](#output_path), [output_to_input](#output_to_input), [output_template](#output_template),
   [ddp_mode](#ddp_mode), [ddp_atmos_mode](#ddp_atmos_mode), [ac4_ims_mode](#ac4_ims_mode),
   [surround_phase_shift](#surround_phase_shift), [surround_3db_attenuation](#surround_3db_attenuation), [low_pass_filter](#low_pass_filter),
-  [truehdd_warp_mode](#truehdd_warp_mode), [truehdd_bed_conform](#truehdd_bed_conform)
+  [truehdd_warp_mode](#truehdd_warp_mode), [truehdd_bed_conform](#truehdd_bed_conform), [truehdd_fill_gaps](#truehdd_fill_gaps)
 - [\[defaults.bitrates\]](#defaultsbitrates)
 - [\[gui_web\]](#gui_web) és [\[gui_web.web_users\]](#gui_webweb_users)
 
@@ -164,6 +164,11 @@ Felülbírálás egy futásra: `-wm` / `--warp-mode`.
 `truehdd_bed_conform = false`
 
 A truehdd bed conformance-e olyan TrueHD Atmos forrásokhoz, amelyeknek a bed-je objektumként jön ki. A `true` bekapcsolja. A DTS:X és Auro-3D forrásokat (harletty) mindig conformolja, ezen ez a kulcs nem változtat. Alapérték: `false`. Felülbírálás egy futásra: `-bc on|off`.
+
+### truehdd_fill_gaps
+`truehdd_fill_gaps = true`
+
+A TrueHD Atmos forrásokban hiányzó időt csenddel tölti ki, így a hang szinkronban marad a videóval: egy remux kihagyhat hangot egy seamless branch-nél, és a sérült frame-ek is kimaradhatnak. Egy helyen legfeljebb 75 ms-ot tölt ki, és a deew figyelmeztetést mutat, hogy mennyit. A `false` kikapcsolja: akkor hasznos, ha nem összetartozó streameket fűztek össze, mert ott egy illesztés véletlenül hézagnak látszhat. A DTS:X és Auro-3D forrásokat (harletty) ez nem érinti. Alapérték: `true`. Felülbírálás egy futásra: `-fg on|off`.
 
 ## [defaults.bitrates]
 Az egyes formátumok és csatornakiosztások alapértelmezett bitrate-je (kbps), amikor nem adsz meg `-b`-t:

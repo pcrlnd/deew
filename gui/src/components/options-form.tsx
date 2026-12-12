@@ -180,6 +180,12 @@ const CHECKBOXES: {
     help: HELP.truehddBedConform,
   },
   {
+    key: "truehddFillGaps",
+    flag: "-fg",
+    label: "Fill gaps",
+    help: HELP.truehddFillGaps,
+  },
+  {
     key: "keepTemp",
     flag: "-k",
     label: "Keep temp files",
@@ -211,6 +217,7 @@ const DD_FILTER_KEYS: readonly string[] = [
   "lowPassFilter",
   "surround3dbAttenuation",
   "truehddBedConform",
+  "truehddFillGaps",
 ]
 
 function isDdFilter(key: string): key is DdFilterOption {
@@ -223,6 +230,8 @@ const DD_FILTER_FORMATS: Record<DdFilterOption, string> = {
   lowPassFilter: "DD and DDP",
   surround3dbAttenuation: "DD, DDP and TrueHD",
   truehddBedConform:
+    "DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only (TrueHD Atmos sources)",
+  truehddFillGaps:
     "DDP Atmos, TrueHD Atmos, AC-4 Atmos, AC-4 IMS and Measure only (TrueHD Atmos sources)",
 }
 

@@ -272,6 +272,7 @@ mod tests {
         assert!(!c.surround_phase_shift && !c.low_pass_filter && c.surround_3db_attenuation);
         assert_eq!(c.truehdd_warp_mode, Some(WarpMode::Loro));
         assert!(c.truehdd_bed_conform);
+        assert!(c.truehdd_fill_gaps);
         assert_eq!(c.pipe, PipeMode::Always);
         assert_eq!(c.output.path, "/out");
         assert!(c.output.to_input);

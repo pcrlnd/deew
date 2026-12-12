@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 
 pub const CONFIG_TEMPLATE: &str = include_str!("config_template.toml");
 
-
 /// Top-level keys that have to be present in the config.
 pub const CONFIG_KEYS: [&str; 4] = ["config_version", "logo", "summary_sections", "defaults"];
 
@@ -431,6 +430,8 @@ pub struct Config {
     pub truehdd_warp_mode: Option<WarpMode>,
     /// TrueHD Atmos sources: truehdd's bed conformance.
     pub truehdd_bed_conform: bool,
+    /// TrueHD Atmos sources: truehdd fills missing time with silence.
+    pub truehdd_fill_gaps: bool,
     /// Feed ffmpeg's audio straight into DEE instead of a temp wav.
     pub pipe: PipeMode,
     pub default_bitrates: DefaultBitrates,
@@ -484,6 +485,8 @@ struct RawDefaults {
     truehdd_warp_mode: Option<WarpMode>,
     #[serde(default)]
     truehdd_bed_conform: bool,
+    #[serde(default = "default_true")]
+    truehdd_fill_gaps: bool,
     bitrates: DefaultBitrates,
 }
 
@@ -548,6 +551,7 @@ impl Config {
             surround_3db_attenuation: d.surround_3db_attenuation,
             truehdd_warp_mode: d.truehdd_warp_mode,
             truehdd_bed_conform: d.truehdd_bed_conform,
+            truehdd_fill_gaps: d.truehdd_fill_gaps,
             pipe: d.pipe,
             default_bitrates: d.bitrates,
             summary_sections: SummarySections::from_names(&raw.summary_sections)?,
@@ -753,7 +757,6 @@ fn migrated_notice(backup: &Path) -> String {
         )
     )
 }
-
 
 /// Load the config (printing the logo), exiting with an error message if it
 /// is unusable. Generates a config first if none exists, and migrates an old
@@ -1011,16 +1014,27 @@ mod tests {
         let config = parse(CONFIG_TEMPLATE);
         assert_eq!(config.truehdd_warp_mode, None);
         assert!(!config.truehdd_bed_conform);
+        assert!(config.truehdd_fill_gaps);
+        assert!(CONFIG_TEMPLATE.contains("\n    truehdd_fill_gaps = true"));
+        assert!(!CONFIG_KEYS.contains(&"truehdd_fill_gaps"));
         assert!(CONFIG_TEMPLATE.contains("\n    truehdd_warp_mode = ''"));
         assert!(CONFIG_TEMPLATE.contains("\n    truehdd_bed_conform = false"));
         assert!(!CONFIG_KEYS.contains(&"truehdd_warp_mode"));
         assert!(!CONFIG_KEYS.contains(&"truehdd_bed_conform"));
         let without = CONFIG_TEMPLATE
             .replace("truehdd_warp_mode = ''", "")
-            .replace("truehdd_bed_conform = false", "");
+            .replace("truehdd_bed_conform = false", "")
+            .replace("truehdd_fill_gaps = true", "");
         let old = parse(&without);
         assert_eq!(old.truehdd_warp_mode, None);
         assert!(!old.truehdd_bed_conform);
+        assert!(old.truehdd_fill_gaps);
+        let off = parse(
+            &CONFIG_TEMPLATE.replace("truehdd_fill_gaps = true", "truehdd_fill_gaps = false"),
+        );
+        assert!(!off.truehdd_fill_gaps);
+        let bad = CONFIG_TEMPLATE.replace("truehdd_fill_gaps = true", "truehdd_fill_gaps = 'x'");
+        assert!(Config::parse(&bad).is_err());
         for (text, want) in [
             ("normal", WarpMode::Normal),
             ("warping", WarpMode::Warping),
