@@ -453,7 +453,7 @@ add_to_path() {
     } >>"$rc"
     PATH_NOTE="Added $C_BY$DIR$C_0 to ${C_BY}PATH$C_0 in $C_BY$rc$C_0."
     if [ "$on_path" = 0 ]; then
-        PATH_NOTE="$PATH_NOTE Open a new terminal."
+        PATH_NOTE="$PATH_NOTE Open a new terminal to use it."
     fi
 }
 
