@@ -25,7 +25,7 @@ set -eu
 
 REPO="pcrlnd/deew"
 API="https://api.github.com/repos/$REPO/releases/latest"
-INSTALL_DOC="https://github.com/$REPO/blob/main/install_build.md"
+INSTALL_DOC="https://github.com/$REPO/blob/main/docs/install_build.md"
 ICON_URL="https://raw.githubusercontent.com/$REPO/main/logo/icon-256.png"
 
 # Colors follow deew itself: none when NO_COLOR is set or the stream is not a

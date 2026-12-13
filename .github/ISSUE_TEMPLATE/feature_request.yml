@@ -1,0 +1,24 @@
+name: Feature request or improvement
+description: Suggest something new or a change to an existing feature
+labels: ["feature request"]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the [existing issues](https://github.com/pcrlnd/deew/issues?q=is%3Aissue) and didn't find this idea
+          required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do?
+      description: The goal or the problem, not only the option you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How should it work?
+    validations:
+      required: false

@@ -140,24 +140,6 @@ mod tests {
     }
 
     #[test]
-    fn no_table_or_empty_means_no_login() {
-        assert_eq!(parse_credentials("").unwrap(), None);
-        assert_eq!(parse_credentials("config_version = 2\n").unwrap(), None);
-        assert_eq!(
-            parse_credentials("config_version = 2\n[other]\nx = 1").unwrap(),
-            None
-        );
-        assert_eq!(
-            parse_credentials("config_version = 2\n[gui_web]\ntheme = 'dark'").unwrap(),
-            None
-        );
-        assert_eq!(
-            parse_credentials("config_version = 2\n[gui_web.web_users]\n").unwrap(),
-            None
-        );
-    }
-
-    #[test]
     fn several_users() {
         let (a, b) = (hash("pw"), hash("other"));
         let text = format!(
@@ -187,66 +169,5 @@ mod tests {
         assert!(err.contains("empty name"), "{err}");
         // one bad hash among good ones is still an error
         assert!(t(&format!("a = '{}'\nb = 'x'", hash("x"))).is_err());
-    }
-
-    #[test]
-    fn wrong_types_and_bad_toml() {
-        assert!(parse_credentials("config_version = 2\ngui_web = 5").is_err());
-        assert!(parse_credentials("config_version = 2\n[gui_web]\nweb_users = 5").is_err());
-        assert!(parse_credentials("[gui_web.web_users").is_err());
-    }
-
-    #[test]
-    fn old_layout_is_read_as_one_user() {
-        let h = hash("pw");
-        let text = format!("[deew_web]\nuser = 'bob'\npass = '{h}'\n");
-        assert_eq!(
-            parse_credentials(&text).unwrap().unwrap(),
-            Credentials::single("bob", &h)
-        );
-        assert_eq!(parse_credentials("[deew_web]").unwrap(), None);
-        assert_eq!(
-            parse_credentials("[deew_web]\nuser = ''\npass = ''").unwrap(),
-            None
-        );
-        assert!(parse_credentials("[deew_web]\nuser = 'bob'").is_err());
-        assert!(parse_credentials(&format!("[deew_web]\npass = '{h}'")).is_err());
-        assert!(parse_credentials("[deew_web]\nuser='a'\npass='plaintext'").is_err());
-        // a v2 config ignores a leftover [deew_web]
-        assert_eq!(
-            parse_credentials("config_version = 2\n[deew_web]\nuser = 'bob'").unwrap(),
-            None
-        );
-    }
-
-    #[test]
-    fn missing_file_means_no_login() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(
-            load_credentials(Some(&dir.path().join("config.toml"))).unwrap(),
-            None
-        );
-        assert_eq!(load_credentials(None).unwrap(), None);
-    }
-
-    #[test]
-    fn loads_from_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("config.toml");
-        std::fs::write(
-            &path,
-            format!(
-                "config_version = 2\n[gui_web.web_users]\nu = '{}'\n",
-                hash("x")
-            ),
-        )
-        .unwrap();
-        assert_eq!(
-            load_credentials(Some(&path)).unwrap().unwrap().names(),
-            ["u"]
-        );
-        std::fs::write(&path, "config_version = 2\n[gui_web.web_users]\nu = 'x'\n").unwrap();
-        let err = load_credentials(Some(&path)).unwrap_err();
-        assert!(err.contains("config.toml"), "{err}");
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "deew-web"
-version = "1.4.0"
+version = "1.4.1"
 description = "Browser version of the deew GUI: serves the frontend and runs the deew CLI"
 authors = ["pcroland <pcroland@protonmail.ch>"]
 license = "MIT"
@@ -21,19 +21,19 @@ axum = { version = "0.8.9", features = ["ws"] }
 deew-gui-core = { version = "0.1.0", path = "../core" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dunce = "1.0.5"
-getrandom = "0.4.3"
+getrandom = "0.4.4"
 hex = "0.4.3"
 mime_guess = "2.0.5"
 rpassword = "7.5.5"
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 subtle = "2.6.1"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "net"] }
-toml = "1.2.1"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "net"] }
+toml = "1.2.3"
 
 [target.'cfg(windows)'.dependencies]
-console = "0.16.6"
+console = "0.16.8"
 
 [build-dependencies]
 winresource = "0.1.34"

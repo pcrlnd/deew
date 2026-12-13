@@ -125,7 +125,7 @@ jobs:
         run: |
           for chat in "$TG_CH1" "$TG_CH2"; do
             [ -n "$chat" ] || continue
-            python3 dev_scripts/telegram.py start --token "$TG_TOKEN" --chat "$chat" \
+            python3 .github/scripts/telegram.py start --token "$TG_TOKEN" --chat "$chat" \
               --version "$VERSION" --gui-version "$GUI_VERSION" --cli "$CLI" --gui-web "$GUI_WEB" --macos "$MACOS" \
               --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
               || echo "::warning::Posting the build started message to Telegram failed"
@@ -565,9 +565,9 @@ jobs:
             echo "Release $TAG exists, its description is rewritten at the end"
           else
             # Preliminary description from what is known now, rewritten by "Write the release notes".
-            python3 dev_scripts/versions.py --tag "$TAG" --repo "$repo" --cli "$CLI" --gui-web "$GUI_WEB" --only-built --out versions.json
+            python3 .github/scripts/versions.py --tag "$TAG" --repo "$repo" --cli "$CLI" --gui-web "$GUI_WEB" --only-built --out versions.json
             ls dist > assets.txt
-            python3 dev_scripts/telegram.py notes --version "$TAG" --repo "$repo" --assets assets.txt --versions-json versions.json > notes.md
+            python3 .github/scripts/telegram.py notes --version "$TAG" --repo "$repo" --assets assets.txt --versions-json versions.json > notes.md
             gh release create "$TAG" --repo "$repo" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
             echo "Created release $TAG"
           fi
@@ -672,7 +672,7 @@ jobs:
           CLI: ${{ needs.setup.outputs.cli }}
           GUI_WEB: ${{ needs.setup.outputs.gui_web }}
         run: |
-          python3 dev_scripts/versions.py --tag "$TAG" --repo "$GITHUB_REPOSITORY" --cli "$CLI" --gui-web "$GUI_WEB" \
+          python3 .github/scripts/versions.py --tag "$TAG" --repo "$GITHUB_REPOSITORY" --cli "$CLI" --gui-web "$GUI_WEB" \
             --cli-from "$(cat from_cli.txt 2>/dev/null || true)" --gui-from "$(cat from_gui.txt 2>/dev/null || true)" \
             --out versions.json
           cat versions.json
@@ -685,13 +685,13 @@ jobs:
         run: |
           repo="$GITHUB_REPOSITORY"
           gh release view "$TAG" --repo "$repo" --json assets -q '.assets[].name' > assets.txt
-          python3 dev_scripts/telegram.py notes --version "$TAG" --repo "$repo" --assets assets.txt --versions-json versions.json > notes.md
+          python3 .github/scripts/telegram.py notes --version "$TAG" --repo "$repo" --assets assets.txt --versions-json versions.json > notes.md
           gh release edit "$TAG" --repo "$repo" --notes-file notes.md
           echo "Updated the description of release $TAG"
 
       # Posting is best effort: a failure is logged as a warning, the run stays green.
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         continue-on-error: true
         with:
           python-version: '3.x'
@@ -716,7 +716,7 @@ jobs:
           gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > assets.txt || true
           for chat in "$TG_CH1" "$TG_CH2"; do
             [ -n "$chat" ] || continue
-            python dev_scripts/telegram.py done --token "$TG_TOKEN" --chat "$chat" \
+            python .github/scripts/telegram.py done --token "$TG_TOKEN" --chat "$chat" \
               --version "$VERSION" --gui-version "$GUI_VERSION" --cli "$CLI" --gui-web "$GUI_WEB" --macos "$MACOS" \
               --started-at "$started" --assets assets.txt --repo "$GITHUB_REPOSITORY" \
               || echo "::warning::Posting the release to Telegram failed"
@@ -729,7 +729,7 @@ jobs:
           GUI_VERSION: ${{ needs.setup.outputs.gui_version }}
           CLI: ${{ needs.setup.outputs.cli }}
           GUI_WEB: ${{ needs.setup.outputs.gui_web }}
-        run: python dev_scripts/doom9.py "$DOOM9_PASSWORD" --version "$VERSION" --gui-version "$GUI_VERSION" --cli "$CLI" --gui-web "$GUI_WEB" || echo "::warning::Posting changelog to Doom9 failed"
+        run: python .github/scripts/doom9.py "$DOOM9_PASSWORD" --version "$VERSION" --gui-version "$GUI_VERSION" --cli "$CLI" --gui-web "$GUI_WEB" || echo "::warning::Posting changelog to Doom9 failed"
 
       - name: Delete build artifacts of this run
         env:

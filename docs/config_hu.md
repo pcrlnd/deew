@@ -1,7 +1,7 @@
 # deew config
 
-<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/config.md">English</a>
- • <a href="https://github.com/pcrlnd/deew/blob/main/config_hu.md">Magyar</a></p>
+<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/docs/config.md">English</a>
+ • <a href="https://github.com/pcrlnd/deew/blob/main/docs/config_hu.md">Magyar</a></p>
 
 A config fájl a `config.toml`, a deew futtatható fájlja mellett. Minden benne lévő érték alapértelmezés: minden kulcsot, aminek van parancssori opciója, az az opció felülír egy futtatásra, és minden kihagyott kulcsnál a program saját alapértéke érvényes (csak a `config_version`, a `logo`, a `summary_sections` és a `[defaults]` a `[defaults.bitrates]`-szel kötelező).
 

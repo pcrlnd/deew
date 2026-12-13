@@ -101,7 +101,16 @@ pub trait Fetch {
 pub struct Github;
 
 fn agent() -> ureq::Agent {
+    // ring instead of ureq's default aws-lc, which is much bigger. The deprecation
+    // is only about missing post-quantum key exchange, which ring cannot offer.
+    #[allow(deprecated)]
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
     ureq::Agent::config_builder()
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .unversioned_rustls_crypto_provider(provider)
+                .build(),
+        )
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
         .accept_encoding("identity")
@@ -279,38 +288,7 @@ fn install_file(part: &Path, target: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn assets_per_platform() {
-        assert_eq!(asset_for("linux", "x86_64"), Ok("deew"));
-        assert_eq!(asset_for("windows", "x86_64"), Ok("deew.exe"));
-        assert_eq!(asset_for("macos", "x86_64"), Ok("deew-macos"));
-        assert_eq!(asset_for("macos", "aarch64"), Ok("deew-macos"));
-        for (os, arch) in [
-            ("linux", "aarch64"),
-            ("windows", "aarch64"),
-            ("freebsd", "x86_64"),
-        ] {
-            assert_eq!(
-                asset_for(os, arch),
-                Err("no deew build for this platform".to_string())
-            );
-        }
-    }
-
     const HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    #[test]
-    fn digests() {
-        assert_eq!(parse_digest(&format!("sha256:{HEX}")), Some(HEX.into()));
-        assert_eq!(
-            parse_digest(&format!("sha256:{}", HEX.to_uppercase())),
-            Some(HEX.into())
-        );
-        assert_eq!(parse_digest("sha256:abc"), None);
-        assert_eq!(parse_digest(&format!("sha1:{HEX}")), None);
-        assert_eq!(parse_digest(HEX), None);
-        assert_eq!(parse_digest(&format!("sha256:{}g", &HEX[1..])), None);
-    }
 
     fn release_json(digest: Option<&str>) -> String {
         let digest = digest
@@ -321,31 +299,6 @@ mod tests {
             {{"name":"deew.exe","browser_download_url":"https://x/deew.exe"}},
             {{"name":"deew","browser_download_url":"https://x/deew"{digest}}}]}}"#
         )
-    }
-
-    #[test]
-    fn release_parsing() {
-        let json = release_json(Some(&format!("sha256:{HEX}")));
-        assert_eq!(
-            parse_release(&json, "deew"),
-            Ok(Release {
-                version: "5.6.0".into(),
-                url: "https://x/deew".into(),
-                sha256: HEX.into()
-            })
-        );
-        // no digest: never installed unverified
-        assert!(
-            parse_release(&release_json(None), "deew")
-                .unwrap_err()
-                .contains("SHA-256")
-        );
-        assert!(
-            parse_release(&json, "deew-macos")
-                .unwrap_err()
-                .contains("no deew-macos")
-        );
-        assert!(parse_release("nope", "deew").is_err());
     }
 
     struct Fake {

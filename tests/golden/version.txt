@@ -1,9 +1,0 @@
-deew     5.9.0  [deew]
-deew-gui not found
-deew-web not found
-DEE      not found
-truehdd  not found
-harletty not found
-dee_shim not found
-ffmpeg   not found
-ffprobe  not found

@@ -33,7 +33,7 @@
 - a Dolby Encoding Engine 6.7 parancssori eszközeit vezérli, és a háttérben létrehozza az intermediate fájlokat, rendes felületet adva
 - DD / DDP / DDP Atmos / TrueHD / TrueHD Atmos / AC4 / AC4 Atmos / AC4 IMS / AAC encode-olás
 - Dolby Atmos mastereket / TrueHD Atmos-t / DTS:X-et / Auro-3D-t kódol DDP Atmos / TrueHD Atmos / AC4 Atmos / AC4 IMS formátumba a truehdd és a harletty segítségével
-- több kódolást párhuzamosan futtat batch encodingnál (lásd a [config leírást](https://github.com/pcrlnd/deew/blob/main/config_hu.md))
+- több kódolást párhuzamosan futtat batch encodingnál (lásd a [config leírást](https://github.com/pcrlnd/deew/blob/main/docs/config_hu.md))
 - automatikus mintavételezésiráta-konvertálás ffmpeg soxr resamplerét használva nem támogatott mintavételezési ráta esetén
 - automatikus csatornafelcserélés 7.1-es forrásoknál (DEE valamiért megcseréli az Ls, Rs csatornákat az Lrs, Rrs-sel)
 - automatikusan kompenzálja az encoderek késleltetését
@@ -43,16 +43,16 @@
 A [deew tool chain](https://deew.app/tool-chain) oldal megmutatja, hogyan köti össze a deew az ffprobe-ot, az ffmpeg-et, a truehdd-t, a dee_shim-et és a DEE eszközeit, és formátumonként pontosan milyen opciókat ad át mindegyiknek.
 
 # Telepítés, buildelés, config
-Követelmények, hol keresi deew a programokat, a Dolby Encoding Engine telepítése, a deew, a GUI és a Web UI telepítése, a buildelés forrásból: [install_build_hu.md](https://github.com/pcrlnd/deew/blob/main/install_build_hu.md).
+Követelmények, hol keresi deew a programokat, a Dolby Encoding Engine telepítése, a deew, a GUI és a Web UI telepítése, a buildelés forrásból: [install_build_hu.md](https://github.com/pcrlnd/deew/blob/main/docs/install_build_hu.md).
 
-A config fájl (`config.toml`, az első futtatáskor készül) leírása: [config_hu.md](https://github.com/pcrlnd/deew/blob/main/config_hu.md).
+A config fájl (`config.toml`, az első futtatáskor készül) leírása: [config_hu.md](https://github.com/pcrlnd/deew/blob/main/docs/config_hu.md).
 
 # Használat
 CLI: Az opciókat a `deew -h` mutatja, a `deew -fh` (`--full-help`) mindet, a haladókat is.
 
 Web UI (`deew-web`):
 - indítsd el, és nyisd meg: [http://127.0.0.1:8765](http://127.0.0.1:8765), használd `--host 0.0.0.0`-t, hogy más gépekről is elérhető legyen
-- bejelentkezés: futtasd a `deew-web --hash-password` parancsot, és add hozzá a configodhoz (lásd [config_hu.md](https://github.com/pcrlnd/deew/blob/main/config_hu.md))
+- bejelentkezés: futtasd a `deew-web --hash-password` parancsot, és add hozzá a configodhoz (lásd [config_hu.md](https://github.com/pcrlnd/deew/blob/main/docs/config_hu.md))
 
 # Példák
 <details>

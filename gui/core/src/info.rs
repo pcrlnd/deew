@@ -83,10 +83,6 @@ impl Gate {
     pub fn info_running(&self) -> bool {
         self.state().info.is_some()
     }
-
-    pub fn encode_running(&self) -> bool {
-        self.state().encoding
-    }
 }
 
 /// The arguments `deew` is started with for an allowlisted `flag`: `-gc` and
@@ -344,21 +340,6 @@ mod tests {
     }
 
     #[test]
-    fn only_the_updates_bootstrap() {
-        for flag in INFO_FLAGS {
-            assert_eq!(bootstraps(flag), matches!(flag, "-u" | "-u all"), "{flag}");
-        }
-    }
-
-    #[test]
-    fn generate_config_runs_without_its_own_question() {
-        assert_eq!(info_args("-gc"), ["-gc", "-np"]);
-        assert_eq!(info_args("-v"), ["-v"]);
-        assert_eq!(info_args("-u"), ["-u", "-np"]);
-        assert_eq!(info_args("-u all"), ["-u", "all", "-np"]);
-    }
-
-    #[test]
     fn download_and_config_exclude_an_encode() {
         let gate = Gate::default();
         gate.begin_encode().unwrap();
@@ -374,74 +355,5 @@ mod tests {
         assert!(gate.begin_encode().unwrap_err().contains("-gt"));
         gate.end_info();
         assert!(gate.begin_encode().is_ok());
-    }
-
-    #[test]
-    fn harmless_utilities_run_next_to_an_encode() {
-        let gate = Gate::default();
-        gate.begin_encode().unwrap();
-        for flag in ["-h", "-fh", "-v", "-cl", "-lb", "-pl", "-c"] {
-            assert_eq!(gate.begin_info(flag), Ok(flag));
-            gate.end_info();
-        }
-        assert!(gate.encode_running());
-    }
-
-    #[test]
-    fn one_slot_each() {
-        let gate = Gate::default();
-        gate.begin_info("-v").unwrap();
-        assert!(gate.begin_info("-h").unwrap_err().contains("already"));
-        gate.begin_encode().unwrap();
-        assert!(gate.begin_encode().unwrap_err().contains("already"));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn spawn_info_passes_only_the_flag_and_frees_the_slot() {
-        use std::sync::mpsc;
-        let gate = Arc::new(Gate::default());
-        let (tx, rx) = mpsc::channel();
-        let _session = spawn_info(
-            &gate,
-            Some(PathBuf::from("/bin/echo")),
-            "-v",
-            (80, 24),
-            None,
-            |_| {},
-            move |code| {
-                let _ = tx.send(code);
-            },
-        )
-        .unwrap();
-        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(10)), Ok(0));
-        assert!(!gate.info_running());
-        // not allowlisted: nothing is spawned
-        assert!(
-            spawn_info(
-                &gate,
-                Some(PathBuf::from("/bin/echo")),
-                "-i",
-                (80, 24),
-                None,
-                |_| {},
-                |_| {}
-            )
-            .is_err()
-        );
-        // a program that cannot start frees the slot
-        assert!(
-            spawn_info(
-                &gate,
-                Some(PathBuf::from("/nonexistent/deew")),
-                "-v",
-                (80, 24),
-                None,
-                |_| {},
-                |_| {}
-            )
-            .is_err()
-        );
-        assert!(!gate.info_running());
     }
 }

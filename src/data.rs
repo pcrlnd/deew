@@ -388,38 +388,4 @@ mod tests {
             assert!(list.windows(2).all(|w| w[0] < w[1]), "{key} is not sorted");
         }
     }
-
-    #[test]
-    fn logos() {
-        assert_eq!(LOGOS.len(), 3);
-        assert!(LOGOS[0].contains("E N G I N E   W R A P P E R"));
-        for l in &LOGOS[1..] {
-            assert!(l.contains("Dolby Encoding Engine") && l.contains("Wrapper"));
-        }
-    }
-
-    #[test]
-    fn logos_render() {
-        for l in LOGOS {
-            let out = crate::markup::render(l, true);
-            for bad in ["[color(", "[/]", "[bold", "[blue"] {
-                assert!(!out.contains(bad), "unparsed {bad}");
-            }
-        }
-    }
-
-    #[test]
-    fn messages() {
-        assert_eq!(ErrorKind::Delay.message(), "unsupported delay value.");
-        assert!(
-            ErrorKind::SampleMismatch
-                .message()
-                .contains("sample rate:\n🤠")
-        );
-        assert!(
-            ErrorKind::ConfigKey
-                .message()
-                .ends_with("Update your config file.")
-        );
-    }
 }

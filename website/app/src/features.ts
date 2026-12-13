@@ -19,7 +19,7 @@ export const features: Feature[] = [
     text: "runs multiple encodes in parallel for batch encoding, see the",
     link: {
       label: "config documentation",
-      href: "https://github.com/pcrlnd/deew/blob/main/config.md",
+      href: "https://github.com/pcrlnd/deew/blob/main/docs/config.md",
     },
   },
   {

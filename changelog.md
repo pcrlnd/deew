@@ -1,3 +1,11 @@
+# deew 5.9.1 - 2026.12.13.:
+- updated dependencies
+- the config documentation moved to [docs/config.md](https://github.com/pcrlnd/deew/blob/main/docs/config.md), new config files link to it
+- building from source needs Rust 1.89 or newer
+
+# deew-gui/web 1.4.1 - 2026.12.13.:
+- updated dependencies (Tauri 2.13)
+
 # deew 5.9.0 - 2026.12.12.:
 - new `-fg, --fill-gaps on|off` (listed in `-fh`, config: `truehdd_fill_gaps`), on by default: missing time in a TrueHD Atmos source (a remux can drop audio at a seamless branch, damaged frames can be skipped) is filled with silence, at most 75 ms at each place, so the output stays in sync; a warning shows how much was filled
 - truehdd 0.8.0 or newer is required (`-gt` downloads it): about twice as fast TrueHD Atmos decoding, and it can fill missing time (`--fill-gaps`)
@@ -9,7 +17,7 @@
 - `-gt`: ffmpeg comes from the `latest` release of [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (the repo moved from BtbN), the newest release there holds only autobuilds with names `-gt` couldn't use
 
 # deew 5.8.0 - 2026.12.03.:
-- new config layout (`config_version = 2`, the file has short comments, the details are in [config.md](https://github.com/pcrlnd/deew/blob/main/config.md)):
+- new config layout (`config_version = 2`, the file has short comments, the details are in [config.md](https://github.com/pcrlnd/deew/blob/main/docs/config.md)):
   - `[defaults]` holds everything an option can override for one run: `pipe`, `max_instances`, `temp_path`, the output (`output_path`, `output_to_input`, `output_template`), the modes (`ddp_mode`, `ddp_atmos_mode`, `ac4_ims_mode`), the filters and the truehdd options
   - the bitrates are in `[defaults.bitrates]`, `summary_sections` is a list of the shown sections, printed in the order of the list, `[gui]` became `[gui_web]` and the `deew-web` login moved to `[gui_web.web_users]`
   - an old config is converted the first time deew loads it: your values are kept, the old file is saved as `config_v1.toml`

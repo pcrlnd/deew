@@ -1,5 +1,5 @@
-<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/gui/README.md">English readme</a>
- • <a href="https://github.com/pcrlnd/deew/blob/main/gui/README_hu.md">Magyar leírás</a></p>
+<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/docs/gui_readme.md">English readme</a>
+ • <a href="https://github.com/pcrlnd/deew/blob/main/docs/gui_readme_hu.md">Magyar leírás</a></p>
 
 # deew GUI
 
@@ -12,6 +12,8 @@ Node.js 22+, Rust toolchain és a [Tauri rendszerfüggőségei](https://tauri.ap
 (Linuxon: WebKitGTK 4.1, libsoup 3, GTK 3, ...).
 
 ## Parancsok
+
+Ezeket a `gui` mappában futtasd, a lenti útvonalak is ahhoz képest értendők.
 
 ```bash
 npm install
@@ -117,7 +119,7 @@ betűtípusát). A GUI ezt a két kulcsot soha nem módosítja, kézzel szerkesz
 
 A Kimeneti mappa mező értéke is ide kerül (`defaults.output_path`), és induláskor betöltődik.
 
-A kapcsoló csak létező `config.toml`-t módosít ([formátum](../config_hu.md); futtasd egyszer a deew-t, hogy létrejöjjön),
+A kapcsoló csak létező `config.toml`-t módosít ([formátum](config_hu.md); futtasd egyszer a deew-t, hogy létrejöjjön),
 különben "Setting not saved" üzenetet ír. A GUI mód a CLI által írt eseményeket olvassa,
 amikor a `DEEW_EVENTS_FILE` be van állítva, ezért deew 5.0.0 vagy újabb kell hozzá (`deew-gui`/`deew-web` 0.5.0 és újabb).
 A `deew-gui` és a `deew-web` is a mellettük lévő `deew` binárist futtatja; régebbinél
@@ -157,7 +159,7 @@ DD/DDP/AC4/AAC esetén, a `-dn` csak DD/DDP/AC4 esetén érhető el, az Atmos
 formátumoknak (TrueHD Atmos input, truehdd-vel dekódolva) pedig nincs `-dm`-jük
 és `-mo`-juk. GUI kimenetben az Atmos formátumok egy extra dekódolási szakaszt
 mutatnak a truehdd-hez. Maguk az eszközök (DEE 6.7, truehdd, dee_shim) a CLI
-mellé vagy a PATH-ba kerülnek, lásd a [telepítési leírást](../install_build_hu.md#hol-keresi-deew-a-programokat).
+mellé vagy a PATH-ba kerülnek, lásd a [telepítési leírást](install_build_hu.md#hol-keresi-deew-a-programokat).
 
 A „Surround phase shift” (`-sps`), „LFE low-pass filter” (`-lpf`) és „Surround
 3 dB attenuation” (`-s3a`) jelölőnégyzetek a config értékeit mutatják

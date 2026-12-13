@@ -1,7 +1,7 @@
 # deew config
 
-<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/config.md">English</a>
- • <a href="https://github.com/pcrlnd/deew/blob/main/config_hu.md">Magyar</a></p>
+<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/docs/config.md">English</a>
+ • <a href="https://github.com/pcrlnd/deew/blob/main/docs/config_hu.md">Magyar</a></p>
 
 The config file is `config.toml`, next to the deew executable. Everything in it is a default: every key that has a command line option is overridden by that option for one run, and the program's own default is used for every key you leave out (only `config_version`, `logo`, `summary_sections` and `[defaults]` with `[defaults.bitrates]` have to be there).
 

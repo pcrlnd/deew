@@ -20,7 +20,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 
 $Repo = 'pcrlnd/deew'
 $Api = "https://api.github.com/repos/$Repo/releases/latest"
-$InstallDoc = "https://github.com/$Repo/blob/main/install_build.md"
+$InstallDoc = "https://github.com/$Repo/blob/main/docs/install_build.md"
 
 # ---- helpers ----------------------------------------------------------------
 

@@ -7,7 +7,6 @@ import re
 import sys
 import urllib.error
 import urllib.request
-import uuid
 from datetime import datetime, timezone
 
 PLATFORMS = [
@@ -103,14 +102,9 @@ def built_platforms(args):
     return "🐧 🪟" + (" 🍎" if args.macos else "")
 
 
-def built_changelog(args):
-    """The paragraphs (with headings) of the components built in this run."""
-    parts = []
-    if args.cli:
-        parts.append(cli_paragraph(args.version, args.changelog))
-    if args.gui_web:
-        parts.append(gui_paragraph(args.gui_version, args.changelog))
-    return "\n\n".join(p for p in parts if p) + "\n"
+def reply_markup(args):
+    url = f"https://github.com/{args.repo}/blob/main/changelog.md"
+    return {"inline_keyboard": [[{"text": "Changelog", "url": url}]]}
 
 
 def read_versions(path):
@@ -157,6 +151,10 @@ def read_assets(value):
     return {n.strip() for n in names if n.strip()}
 
 
+def build_time(args):
+    return f"🔨 Build time: {duration(args.started_at)}"
+
+
 def start_text(args):
     return (
         f"🔨 Build started for {title_text(args, html.escape, lambda t: f'<b>{t}</b>')}\n"
@@ -165,14 +163,11 @@ def start_text(args):
     )
 
 
-def done_caption(args):
+def done_html(args):
     base = f"https://github.com/{args.repo}/releases"
     link = lambda name: (
         f'<a href="{html.escape(f"{base}/download/{args.version}/{name}")}">{html.escape(name)}</a>'
     )
-    info = built_platforms(args)
-    if args.started_at:
-        info += f" - ⏱️ {duration(args.started_at)}"
     assets = read_assets(args.assets)
     lines = []
     for emoji, names in PLATFORMS:
@@ -182,7 +177,7 @@ def done_caption(args):
     return (
         f'✅ <b><a href="{html.escape(f"{base}/tag/{args.version}")}">'
         f"{title_text(args, html.escape)}</a></b>"
-        f" {verb(args)} out!\n{info}\n\n" + "\n".join(lines)
+        f" {verb(args)} out!" + (f"\n{build_time(args)}" if args.started_at else "") + "\n\n" + "\n".join(lines)
     ).rstrip()
 
 
@@ -243,18 +238,15 @@ def release_notes(args):
 
 def done_markdown(args):
     base = f"https://github.com/{args.repo}/releases"
-    info = built_platforms(args)
-    if args.started_at:
-        info += f" - ⏱️ {duration(args.started_at)}"
     assets = read_assets(args.assets)
     out = (
         f"✅ **[{md_escape(title_text(args))}]({base}/tag/{args.version})**"
-        f" {verb(args)} out!\n\n{info}\n\n"
+        f" {verb(args)} out!\n\n" + (f"{build_time(args)}\n\n" if args.started_at else "")
     )
     table = binaries_table(args, assets)
     if table:
         out += table + "\n"
-    return out + "![](tg://document?id=chlog)\n"
+    return out.rstrip("\n")
 
 
 def post(token, method, body, content_type):
@@ -275,43 +267,28 @@ def post(token, method, body, content_type):
         raise TelegramError(f"Telegram request failed: {e.reason}") from None
 
 
-def multipart(fields, filename, data, field="document"):
-    boundary = uuid.uuid4().hex
-    out = b""
-    for k, v in fields.items():
-        out += (
-            f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'
-        ).encode()
-    out += (
-        f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
-        f'filename="{filename}"\r\nContent-Type: text/markdown\r\n\r\n'
-    ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    return out, f"multipart/form-data; boundary={boundary}"
+def send_fallback(args, text):
+    body = json.dumps(
+        {
+            "chat_id": args.chat,
+            "text": text,
+            "parse_mode": "HTML",
+            "link_preview_options": {"is_disabled": True},
+            "reply_markup": reply_markup(args),
+        }
+    ).encode()
+    post(args.token, "sendMessage", body, "application/json")
 
 
-def send_fallback(args, caption, data):
-    body, ctype = multipart(
-        {"chat_id": args.chat, "parse_mode": "HTML", "caption": caption},
-        "changelog.md",
-        data,
-    )
-    post(args.token, "sendDocument", body, ctype)
-
-
-def send_rich(args, markdown, data):
-    rich = {
-        "markdown": markdown,
-        "media": [
-            {"id": "chlog", "media": {"type": "document", "media": "attach://chlogfile"}}
-        ],
-    }
-    body, ctype = multipart(
-        {"chat_id": args.chat, "rich_message": json.dumps(rich)},
-        "changelog.md",
-        data,
-        field="chlogfile",
-    )
-    post(args.token, "sendRichMessage", body, ctype)
+def send_rich(args, markdown):
+    body = json.dumps(
+        {
+            "chat_id": args.chat,
+            "rich_message": {"markdown": markdown},
+            "reply_markup": reply_markup(args),
+        }
+    ).encode()
+    post(args.token, "sendRichMessage", body, "application/json")
 
 
 def main():
@@ -359,20 +336,19 @@ def run():
         post(args.token, "sendMessage", body, "application/json")
         return
 
-    caption = done_caption(args)
+    text = done_html(args)
     markdown = done_markdown(args)
-    data = built_changelog(args).encode("utf-8")
     if args.dry_run:
         print(markdown)
-        print(f"[document: changelog.md, {len(data)} bytes]")
-        print("--- fallback caption ---")
-        print(caption)
+        print(f"[button: Changelog -> {reply_markup(args)['inline_keyboard'][0][0]['url']}]")
+        print("--- fallback text ---")
+        print(text)
         return
     try:
-        send_rich(args, markdown, data)
+        send_rich(args, markdown)
     except TelegramError as e:
-        print(f"Warning: sendRichMessage failed, falling back to sendDocument: {e}", file=sys.stderr)
-        send_fallback(args, caption, data)
+        print(f"Warning: sendRichMessage failed, falling back to sendMessage: {e}", file=sys.stderr)
+        send_fallback(args, text)
 
 
 if __name__ == "__main__":

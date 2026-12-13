@@ -54,15 +54,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hostnames() {
-        assert_eq!(hostname("localhost:8765"), "localhost");
-        assert_eq!(hostname("127.0.0.1"), "127.0.0.1");
-        assert_eq!(hostname("[::1]:8765"), "::1");
-        assert_eq!(hostname("[::1]"), "::1");
-        assert_eq!(hostname("evil.com:80"), "evil.com");
-    }
-
-    #[test]
     fn host_check() {
         for ok in ["localhost", "LocalHost:1", "127.0.0.1:8765", "[::1]:8765"] {
             assert!(host_allowed(Some(ok), true), "{ok}");

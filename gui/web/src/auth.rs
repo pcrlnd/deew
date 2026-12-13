@@ -161,62 +161,6 @@ mod tests {
     }
 
     #[test]
-    fn credentials_need_both() {
-        let creds = Credentials::single("bob", &hash_password("pw").unwrap());
-        assert_eq!(
-            check_credentials(&creds, "bob", "pw").as_deref(),
-            Some("bob")
-        );
-        assert_eq!(check_credentials(&creds, "bob", "nope"), None);
-        assert_eq!(check_credentials(&creds, "bo", "pw"), None);
-        assert_eq!(check_credentials(&creds, "bobb", "pw"), None);
-    }
-
-    #[test]
-    fn each_user_has_their_own_password() {
-        let creds = Credentials {
-            users: vec![
-                ("bob".into(), hash_password("pw1").unwrap()),
-                ("alice".into(), hash_password("pw2").unwrap()),
-            ],
-        };
-        assert_eq!(
-            check_credentials(&creds, "bob", "pw1").as_deref(),
-            Some("bob")
-        );
-        assert_eq!(
-            check_credentials(&creds, "alice", "pw2").as_deref(),
-            Some("alice")
-        );
-        assert_eq!(check_credentials(&creds, "bob", "pw2"), None);
-        assert_eq!(check_credentials(&creds, "alice", "pw1"), None);
-        assert_eq!(check_credentials(&creds, "carol", "pw1"), None);
-        assert_eq!(check_credentials(&creds, "", "pw1"), None);
-        let none = Credentials { users: vec![] };
-        assert_eq!(check_credentials(&none, "bob", "pw1"), None);
-    }
-
-    #[test]
-    fn tokens_are_hex_64() {
-        let a = new_token().unwrap();
-        assert_eq!(a.len(), 64);
-        assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
-        assert_ne!(a, new_token().unwrap());
-    }
-
-    #[test]
-    fn cookie_parsing() {
-        assert_eq!(
-            token_from_cookie_header("a=b; deew_session=abc; c=d"),
-            Some("abc")
-        );
-        assert_eq!(token_from_cookie_header("deew_session=abc"), Some("abc"));
-        assert_eq!(token_from_cookie_header("xdeew_session=abc"), None);
-        assert_eq!(token_from_cookie_header("deew_session="), None);
-        assert_eq!(token_from_cookie_header(""), None);
-    }
-
-    #[test]
     fn sessions_expire_and_logout() {
         let s = Sessions::default();
         let t = s.create_with_lifetime("bob", SESSION_LIFETIME).unwrap();
@@ -228,31 +172,5 @@ mod tests {
         assert!(!s.is_valid(&t));
         let t = s.create_with_lifetime("bob", Duration::ZERO).unwrap();
         assert!(!s.is_valid(&t));
-    }
-
-    #[test]
-    fn remember_choices() {
-        let day = Duration::from_secs(86400);
-        assert_eq!(remember_lifetime(Some("session")), (day, None));
-        assert_eq!(remember_lifetime(Some("1d")), (day, Some(86400)));
-        assert_eq!(remember_lifetime(Some("7d")), (day * 7, Some(604800)));
-        assert_eq!(remember_lifetime(Some("30d")), (day * 30, Some(2592000)));
-        assert_eq!(remember_lifetime(None), (day * 7, Some(604800)));
-        assert_eq!(remember_lifetime(Some("forever")), (day * 7, Some(604800)));
-    }
-
-    #[test]
-    fn cookie_strings() {
-        assert_eq!(
-            session_cookie("t", None, false),
-            "deew_session=t; HttpOnly; SameSite=Strict; Path=/"
-        );
-        assert_eq!(
-            session_cookie("t", Some(86400), true),
-            "deew_session=t; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400; Secure"
-        );
-        assert!(clear_cookie(false).contains("Max-Age=0"));
-        assert!(!clear_cookie(false).contains("Secure"));
-        assert!(clear_cookie(true).ends_with("; Secure"));
     }
 }

@@ -1,0 +1,73 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the output you paste for file names you don't want to be public. If you post your config, remove the lines under `[gui_web.web_users]`: they hold the password hashes of the Web UI.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I'm using the [latest version](https://github.com/pcrlnd/deew/releases/latest) of deew
+          required: true
+        - label: I searched the [existing issues](https://github.com/pcrlnd/deew/issues?q=is%3Aissue) and didn't find this one
+          required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - CLI
+        - GUI (deew-gui)
+        - Web UI (deew-web)
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or settings
+      description: "CLI: the exact command. GUI / Web UI: the format and the options you chose."
+      placeholder: deew -i input.thd -f ddp-atmos -b 768
+    validations:
+      required: true
+  - type: textarea
+    id: version-output
+    attributes:
+      label: Output of `deew -v`
+      description: "The whole output: it lists the versions of deew, DEE and the other tools. In the GUI and the Web UI: Utilities > Version."
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, Ubuntu 24.04, macOS 26, ...
+    validations:
+      required: true
+  - type: textarea
+    id: deew-output
+    attributes:
+      label: Output of deew
+      description: The whole output as text, not a screenshot, including the error message.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: source-file
+    attributes:
+      label: Source file
+      description: "If the problem depends on the input: codec, channels and sample rate, for example the output of `ffprobe FILE`."
+      render: text
+    validations:
+      required: false

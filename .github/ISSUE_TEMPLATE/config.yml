@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and support
+    url: https://t.me/deew_supp
+    about: Ask in the Telegram group
+  - name: Installation
+    url: https://github.com/pcrlnd/deew/blob/main/docs/install_build.md
+    about: Requirements, where to get Dolby Encoding Engine, installing deew, the GUI and the Web UI
+  - name: Config documentation
+    url: https://github.com/pcrlnd/deew/blob/main/docs/config.md
+    about: Every key of config.toml

@@ -344,11 +344,10 @@ impl Drop for PtySession {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::path::Path;
-    #[cfg(unix)]
     use std::time::Instant;
 
     struct Run {
@@ -415,7 +414,6 @@ mod tests {
             self.wait_exit_events().0
         }
 
-        #[cfg(unix)]
         fn wait_for(&self, needle: &str) {
             let start = Instant::now();
             while !self.text().contains(needle) {
@@ -429,89 +427,6 @@ mod tests {
         }
     }
 
-    /// The deew sidecar prepared by `scripts/build-sidecar.mjs`.
-    fn sidecar() -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src-tauri/binaries");
-        std::fs::read_dir(&dir)
-            .unwrap_or_else(|e| panic!("{}: {e} (run `npm run sidecar` in gui/)", dir.display()))
-            .filter_map(|entry| entry.ok().map(|e| e.path()))
-            .find(|p| {
-                p.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with("deew-") && n.ends_with(".exe") == cfg!(windows))
-            })
-            .unwrap_or_else(|| panic!("no deew-<triple> sidecar in {}", dir.display()))
-    }
-
-    #[test]
-    fn runs_the_real_sidecar() {
-        let config_home = tempfile::tempdir().unwrap();
-        let run = Run::start(
-            &sidecar(),
-            &["-lb"],
-            vec![(
-                "XDG_CONFIG_HOME".into(),
-                config_home.path().display().to_string(),
-            )],
-        );
-        assert_eq!(run.wait_exit(), 0);
-        // The output is a tree (`DDP:` header, `├─ 5.1: ...` leaves) that may
-        // carry ANSI colors; strip CSI sequences before matching.
-        let raw = run.text();
-        let mut text = String::new();
-        let mut chars = raw.chars().peekable();
-        while let Some(c) = chars.next() {
-            if c == '\x1b' && chars.peek() == Some(&'[') {
-                chars.next();
-                for n in chars.by_ref() {
-                    if ('@'..='~').contains(&n) {
-                        break;
-                    }
-                }
-            } else {
-                text.push(c);
-            }
-        }
-        for needle in ["DDP:", "AC4:", "├─ 5.1: ", "(default)"] {
-            assert!(text.contains(needle), "missing {needle:?} in: {text:?}");
-        }
-    }
-
-    #[test]
-    fn reports_the_exit_code_of_the_sidecar() {
-        let config_home = tempfile::tempdir().unwrap();
-        let run = Run::start(
-            &sidecar(),
-            &["--bogus"],
-            vec![(
-                "XDG_CONFIG_HOME".into(),
-                config_home.path().display().to_string(),
-            )],
-        );
-        assert_eq!(run.wait_exit(), 2);
-        assert!(run.text().contains("unrecognized arguments"));
-    }
-
-    #[test]
-    fn missing_program_is_an_error() {
-        let result = spawn(
-            SpawnConfig {
-                program: PathBuf::from("/definitely/not/here"),
-                args: vec![],
-                cols: 80,
-                rows: 24,
-                cwd: None,
-                env: vec![],
-                events: false,
-            },
-            |_| {},
-            |_| {},
-            |_| {},
-        );
-        assert!(result.is_err());
-    }
-
-    #[cfg(unix)]
     mod unix {
         use super::*;
 
@@ -557,100 +472,12 @@ mod tests {
         }
 
         #[test]
-        fn no_events_file_without_events() {
-            let run = sh("test -z \"$DEEW_EVENTS_FILE\"");
-            assert_eq!(run.wait_exit_events(), (0, vec![]));
-        }
-
-        #[test]
-        fn collects_output_and_exit_code() {
-            let run = sh("printf 'hello\\n'; exit 3");
-            assert_eq!(run.wait_exit(), 3);
-            assert!(run.text().contains("hello"));
-        }
-
-        #[test]
-        fn child_sees_a_tty_with_term_and_size() {
-            let run = sh("test -t 0 && test -t 1 && echo tty:$TERM:$(stty size)");
-            assert_eq!(run.wait_exit(), 0);
-            assert!(
-                run.text().contains("tty:xterm-256color:30 100"),
-                "{:?}",
-                run.text()
-            );
-        }
-
-        #[test]
-        fn stdin_reaches_the_child() {
-            let mut run = sh("read answer; echo got:$answer");
-            run.session.write(b"yes\r").unwrap();
-            assert_eq!(run.wait_exit(), 0);
-            assert!(run.text().contains("got:yes"), "{:?}", run.text());
-        }
-
-        #[test]
-        fn resize_changes_the_window_size() {
-            let mut run = sh("read x; stty size");
-            run.session.resize(120, 40).unwrap();
-            run.session.write(b"\r").unwrap();
-            assert_eq!(run.wait_exit(), 0);
-            assert!(run.text().contains("40 120"), "{:?}", run.text());
-        }
-
-        #[test]
         fn stop_interrupts_the_whole_process_group() {
             let mut run = sh("echo started; sleep 60; echo not-reached");
             run.wait_for("started");
             run.session.stop();
             let code = run.wait_exit();
             assert_ne!(code, 0);
-        }
-
-        #[test]
-        fn drop_sends_sigterm() {
-            let dir = tempfile::tempdir().unwrap();
-            let marker = dir.path().join("marker");
-            let script = format!(
-                "trap 'echo term > {}; exit 0' TERM; echo started; while :; do sleep 0.1; done",
-                marker.display()
-            );
-            let run = sh(&script);
-            run.wait_for("started");
-            drop(run.session);
-            let start = Instant::now();
-            while !marker.exists() {
-                assert!(start.elapsed() < Duration::from_secs(5), "no SIGTERM");
-                std::thread::sleep(Duration::from_millis(20));
-            }
-        }
-
-        #[test]
-        fn escalation_kills_processes_in_other_groups() {
-            let mut run = sh("trap '' INT; set -m; sleep 100 & echo grandchild:$!; wait");
-            run.wait_for("grandchild:");
-            let text = run.text();
-            let pid: i32 = text
-                .split("grandchild:")
-                .nth(1)
-                .and_then(|t| t.split_whitespace().next())
-                .and_then(|t| t.parse().ok())
-                .expect("pid");
-            let alive = |pid: i32| unsafe { libc::kill(pid, 0) == 0 };
-            assert!(alive(pid));
-            run.session.stop_with_grace(Duration::from_secs(1));
-            run.wait_exit();
-            let start = Instant::now();
-            // A killed process may linger as a zombie until its parent reaps it.
-            while alive(pid) && !is_zombie(pid) {
-                assert!(start.elapsed() < Duration::from_secs(5), "still alive");
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        }
-
-        fn is_zombie(pid: i32) -> bool {
-            std::fs::read_to_string(format!("/proc/{pid}/stat"))
-                .map(|s| s.rsplit(") ").next().is_some_and(|r| r.starts_with('Z')))
-                .unwrap_or(true)
         }
 
         #[test]

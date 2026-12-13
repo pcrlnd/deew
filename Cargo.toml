@@ -1,6 +1,6 @@
 [package]
 name = "deew"
-version = "5.9.0"
+version = "5.9.1"
 edition = "2024"
 description = "Dolby Encoding Engine Wrapper"
 license = "MIT"
@@ -10,33 +10,34 @@ homepage = "https://deew.app"
 readme = "README.md"
 keywords = ["dolby", "audio", "encoder", "atmos", "eac3"]
 categories = ["command-line-utilities", "multimedia::audio"]
-rust-version = "1.88"
+rust-version = "1.89"
 include = ["/src", "/build.rs", "/logo/icon.ico", "/README.md", "/LICENSE", "/changelog.md"]
 
 [dependencies]
 base64 = "0.23.1"
-console = "0.16.6"
-ctrlc = { version = "3.5.2", features = ["termination"] }
+console = "0.16.8"
+ctrlc = { version = "3.5.4", features = ["termination"] }
 flate2 = "1.1.11"
 glob = "0.3.4"
-lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "xz", "optimization"] }
-regex = { version = "1.13.1", default-features = false, features = ["std"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-sha2 = "0.11.1"
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "optimization"] }
+regex = { version = "1.13.2", default-features = false, features = ["std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
 tar = { version = "0.4.46", default-features = false }
-toml = "1.2.1"
+toml = "1.2.3"
 toml_edit = "0.25"
 unicode-width = "0.2.3"
-ureq = "3.5.2"
-which = "8.0.6"
-zip = { version = "9.5.1", default-features = false, features = ["deflate"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+which = "8.0.7"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Pipes", "Win32_System_Power"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Pipes", "Win32_System_Power"] }
 
 [profile.release]
 lto = true

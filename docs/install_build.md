@@ -1,7 +1,7 @@
 # Installation and building
 
-<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/install_build.md">English</a>
- • <a href="https://github.com/pcrlnd/deew/blob/main/install_build_hu.md">Magyar</a></p>
+<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/docs/install_build.md">English</a>
+ • <a href="https://github.com/pcrlnd/deew/blob/main/docs/install_build_hu.md">Magyar</a></p>
 
 ## Requirements
 - ffmpeg

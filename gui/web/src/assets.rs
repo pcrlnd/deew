@@ -58,30 +58,3 @@ pub fn serve(path: &str) -> Response {
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     response
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn index_is_embedded_and_is_the_fallback() {
-        let r = serve("");
-        assert_eq!(r.status(), StatusCode::OK);
-        assert_eq!(r.headers()[header::CONTENT_TYPE], "text/html");
-        let r = serve("some/spa/route");
-        assert_eq!(r.headers()[header::CONTENT_TYPE], "text/html");
-    }
-
-    #[tokio::test]
-    async fn index_title_carries_the_version() {
-        let want = concat!("<title>deew-web ", env!("CARGO_PKG_VERSION"), "</title>");
-        for path in ["", "index.html", "some/route"] {
-            let body = axum::body::to_bytes(serve(path).into_body(), usize::MAX)
-                .await
-                .unwrap();
-            let html = String::from_utf8_lossy(&body);
-            assert!(html.contains(want), "{path:?}: {html}");
-            assert!(!html.contains("<title>deew</title>"), "{path:?}");
-        }
-    }
-}

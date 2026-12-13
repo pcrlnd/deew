@@ -1,5 +1,5 @@
-<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/gui/README.md">English readme</a>
- • <a href="https://github.com/pcrlnd/deew/blob/main/gui/README_hu.md">Magyar leírás</a></p>
+<p align="center"><a href="https://github.com/pcrlnd/deew/blob/main/docs/gui_readme.md">English readme</a>
+ • <a href="https://github.com/pcrlnd/deew/blob/main/docs/gui_readme_hu.md">Magyar leírás</a></p>
 
 # deew GUI
 
@@ -12,6 +12,8 @@ Node.js 22+, a Rust toolchain and the [Tauri system dependencies](https://tauri.
 (on Linux: WebKitGTK 4.1, libsoup 3, GTK 3, ...).
 
 ## Commands
+
+Run these in the `gui` folder, the paths below are relative to it too.
 
 ```bash
 npm install
@@ -116,7 +118,7 @@ changes these two keys, edit them by hand.
 
 The Output directory field is saved there too (`defaults.output_path`) and loaded on startup.
 
-The toggle only edits an existing `config.toml` ([format](../config.md); run deew once to create it);
+The toggle only edits an existing `config.toml` ([format](config.md); run deew once to create it);
 otherwise it shows "Setting not saved". The GUI mode reads progress events that
 the CLI writes when `DEEW_EVENTS_FILE` is set, so it needs deew 5.0.0 or newer (`deew-gui`/`deew-web` 0.5.0 and newer).
 Both `deew-gui` and `deew-web` run the `deew` binary next to them; with an older
@@ -154,7 +156,7 @@ TrueHD. The options form follows the CLI rules: `-dm` is only available for
 DD/DDP/AC4/AAC, `-dn` for DD/DDP/AC4, and the Atmos formats (TrueHD Atmos input,
 decoded with truehdd) have neither `-dm` nor `-mo`. In GUI output the Atmos
 formats show an extra decode stage for truehdd. The tools themselves (DEE 6.7,
-truehdd, dee_shim) go next to the CLI or in your PATH, see the [installation notes](../install_build.md#where-deew-looks-for-the-programs).
+truehdd, dee_shim) go next to the CLI or in your PATH, see the [installation notes](install_build.md#where-deew-looks-for-the-programs).
 
 The "Surround phase shift" (`-sps`), "LFE low-pass filter" (`-lpf`) and
 "Surround 3 dB attenuation" (`-s3a`) checkboxes show the config's values

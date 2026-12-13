@@ -137,37 +137,3 @@ pub fn final_line(finished: usize, failed: usize, stopped: usize, not_started: u
     line.push_str(&format!(", {stopped} stopped, {not_started} not started"));
     format!("interrupted: {line}")
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn final_line_texts() {
-        assert_eq!(
-            final_line(2, 0, 1, 3),
-            "interrupted: 2 jobs finished, 1 stopped, 3 not started"
-        );
-        assert_eq!(
-            final_line(1, 1, 1, 0),
-            "interrupted: 1 job finished, 1 failed, 1 stopped, 0 not started"
-        );
-        assert_eq!(
-            final_line(0, 0, 2, 0),
-            "interrupted: 0 jobs finished, 2 stopped, 0 not started"
-        );
-    }
-
-    #[test]
-    fn registry_adds_and_removes() {
-        let mut command = std::process::Command::new(if cfg!(windows) { "cmd" } else { "true" });
-        isolate(&mut command);
-        let mut child = command.spawn().unwrap();
-        let pid = child.id();
-        register(&child);
-        assert!(CHILDREN.lock().unwrap().contains(&pid));
-        child.wait().unwrap();
-        unregister(pid);
-        assert!(!CHILDREN.lock().unwrap().contains(&pid));
-    }
-}

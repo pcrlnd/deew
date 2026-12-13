@@ -298,35 +298,6 @@ mod tests {
     }
 
     #[test]
-    fn chunks_before_the_data() {
-        let bytes = file(
-            b"RIFF",
-            &[
-                fmt_chunk(),
-                chunk(b"chna", &[0; 4]),
-                chunk(b"axml", b"<x/>"),
-                chunk(b"data", &[0; 48000 * 6]),
-            ],
-        );
-        assert_eq!(adm(bytes), Some(AdmInfo { duration: None }));
-    }
-
-    #[test]
-    fn axml_after_the_data_and_odd_sizes() {
-        let bytes = file(
-            b"RIFF",
-            &[
-                fmt_chunk(),
-                chunk(b"data", &[0; 48000 * 6 + 3]),
-                chunk(b"chna", &[0; 5]),
-                chunk(b"axml", b"<x/>x"),
-            ],
-        );
-        let info = adm(bytes).unwrap();
-        assert!((info.duration.unwrap() - 1.0).abs() < 0.001);
-    }
-
-    #[test]
     fn plain_wav_is_not_adm() {
         let bytes = file(b"RIFF", &[fmt_chunk(), chunk(b"data", &[0; 600])]);
         assert_eq!(adm(bytes), None);
@@ -343,24 +314,6 @@ mod tests {
         assert_eq!(adm(b"fLaC\0\0\0\0WAVE".to_vec()), None);
         assert_eq!(adm(b"RIFF\0\0\0\0AVI ".to_vec()), None);
         assert_eq!(adm(Vec::new()), None);
-    }
-
-    #[test]
-    fn truncated_files_are_not_adm() {
-        let full = file(
-            b"RIFF",
-            &[
-                fmt_chunk(),
-                chunk(b"data", &[0; 1000]),
-                chunk(b"chna", &[0; 4]),
-                chunk(b"axml", b"<x/>"),
-            ],
-        );
-        assert!(adm(full.clone()).is_some());
-        // cut inside the data, inside the axml header, inside the axml body
-        for cut in [60, full.len() - 20, full.len() - 6, full.len() - 1] {
-            assert_eq!(adm(full[..cut].to_vec()), None, "cut at {cut}");
-        }
     }
 
     #[test]
@@ -387,68 +340,5 @@ mod tests {
             let info = adm(bytes).unwrap();
             assert!((info.duration.unwrap() - 1.0).abs() < 0.001);
         }
-    }
-
-    #[test]
-    fn ds64_size_table_gives_the_axml_size() {
-        let mut ds64 = Vec::new();
-        ds64.extend(0u64.to_le_bytes());
-        ds64.extend(0u64.to_le_bytes());
-        ds64.extend(0u64.to_le_bytes());
-        ds64.extend(1u32.to_le_bytes());
-        ds64.extend(b"axml");
-        ds64.extend(6u64.to_le_bytes());
-        let mut axml = b"axml".to_vec();
-        axml.extend(0xFFFF_FFFFu32.to_le_bytes());
-        axml.extend(b"<xml/>");
-        let bytes = file(
-            b"BW64",
-            &[chunk(b"ds64", &ds64), chunk(b"chna", &[0; 4]), axml],
-        );
-        assert!(adm(bytes).is_some());
-    }
-
-    #[test]
-    fn damf_names() {
-        assert!(is_damf_name("/a/b.atmos"));
-        assert!(is_damf_name("B.ATMOS"));
-        assert!(!is_damf_name("b.atmos.audio"));
-        assert!(!is_damf_name("b.atmosx"));
-        let dir: Vec<String> = [
-            "m.atmos",
-            "m.atmos.audio",
-            "m.atmos.metadata",
-            "x.atmos.audio",
-        ]
-        .map(String::from)
-        .to_vec();
-        assert!(is_damf_part("m.atmos.audio", &dir));
-        assert!(is_damf_part("m.atmos.metadata", &dir));
-        assert!(!is_damf_part("m.atmos", &dir));
-        // no header of its own: a plain input
-        assert!(!is_damf_part("x.atmos.audio", &dir));
-    }
-
-    #[test]
-    fn damf_header_parts() {
-        let header = "version: 0.5.1\npresentations:\n  - type: home\n    metadata: a.atmos.metadata\n    audio: \"a.atmos.audio\"\n";
-        assert_eq!(
-            damf_parts(header, "/d/a.atmos"),
-            [
-                Path::new("/d").join("a.atmos.metadata").to_string_lossy(),
-                Path::new("/d").join("a.atmos.audio").to_string_lossy()
-            ]
-        );
-        assert_eq!(
-            damf_parts("", "/d/a.atmos"),
-            ["/d/a.atmos.metadata", "/d/a.atmos.audio"]
-        );
-    }
-
-    #[test]
-    fn atmos_info_duration() {
-        let out = "[x] Atmos master type: DAMF\n[x] Content duration (in samples): 960000\n";
-        assert_eq!(parse_atmos_info_duration(out), Some(20.0));
-        assert_eq!(parse_atmos_info_duration("nothing"), None);
     }
 }

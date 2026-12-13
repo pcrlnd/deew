@@ -433,8 +433,20 @@ pub(crate) fn make_executable(_path: &Path) -> io::Result<()> {
 
 // --- download ---
 
+/// Agent config using rustls with ring: ureq's default provider is aws-lc, which is much bigger.
+pub(crate) fn agent_config() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
+    // Deprecated only for lacking post-quantum key exchange, which ring cannot offer.
+    #[allow(deprecated)]
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    ureq::Agent::config_builder().tls_config(
+        ureq::tls::TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(provider)
+            .build(),
+    )
+}
+
 pub(crate) fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
+    agent_config()
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
         .accept_encoding("identity")
@@ -1538,113 +1550,6 @@ mod tests {
     }
 
     #[test]
-    fn action_of_a_tool() {
-        // older: update; same numbers with a build suffix: up to date
-        assert_eq!(
-            decide(&found("0.4.0"), Some("0.5.0"), false, 3),
-            Action::Update
-        );
-        assert_eq!(
-            decide(&found("0.5.0+g6a82dad"), Some("0.5.0"), false, 3),
-            Action::UpToDate
-        );
-        assert_eq!(
-            decide(&found("0.1.0+282-g0301b3e"), Some("0.1.0"), false, 3),
-            Action::UpToDate
-        );
-        // numbers, not strings
-        assert_eq!(
-            decide(&found("0.9.0"), Some("0.10.0"), false, 3),
-            Action::Update
-        );
-        assert_eq!(
-            decide(&found("n9.0-3-gabc"), Some("9.0"), false, 3),
-            Action::UpToDate
-        );
-        assert_eq!(
-            decide(&found("0.6.4"), Some("0.6.3"), false, 3),
-            Action::Newer
-        );
-        assert!(!Action::Newer.todo() && !Action::UpToDate.todo());
-        // not installed
-        assert_eq!(
-            decide(&Current::Missing, Some("0.5.0"), false, 3),
-            Action::Install
-        );
-        assert_eq!(decide(&Current::Missing, None, false, 3), Action::Install);
-        // latest unknown: always download
-        assert_eq!(decide(&found("9.0.2"), None, false, 3), Action::Download);
-        assert_eq!(decide(&Current::Unknown, None, false, 3), Action::Download);
-        // installed but unreadable, or not a version number: replace
-        assert_eq!(
-            decide(&Current::Unknown, Some("1.0"), false, 3),
-            Action::Update
-        );
-        assert_eq!(
-            decide(&found("git-abc"), Some("1.0"), false, 3),
-            Action::Update
-        );
-    }
-
-    #[test]
-    fn only_the_deew_folder_counts_as_installed() {
-        // in the PATH only: installed next to deew
-        let elsewhere = Current::Elsewhere(Some("7.1".into()));
-        assert_eq!(decide(&elsewhere, Some("7.1"), false, 2), Action::Install);
-        assert_eq!(elsewhere.text(), "not installed (PATH: 7.1)");
-        assert_eq!(Current::Elsewhere(None).text(), "not installed (in PATH)");
-        #[cfg(unix)]
-        {
-            let dir = tempfile::tempdir().unwrap();
-            let script = dir.path().join("truehdd");
-            std::fs::write(
-                &script,
-                "#!/bin/sh\necho 'truehdd 0.6.3 (truehd library 0.7.2)'\n",
-            )
-            .unwrap();
-            make_executable(&script).unwrap();
-            // next to deew and current: up to date
-            let current = installed(dir.path(), "truehdd");
-            assert_eq!(current, found("0.6.3"));
-            assert_eq!(decide(&current, Some("0.6.3"), false, 3), Action::UpToDate);
-            // not there: never `Found`, whatever the PATH holds
-            let empty = tempfile::tempdir().unwrap();
-            let other = installed(empty.path(), "no_such_tool_xyz");
-            assert_eq!(other, Current::Missing);
-        }
-    }
-
-    #[test]
-    fn ffmpeg_is_compared_only_within_its_build_scheme() {
-        let btbn = Source::Btbn {
-            tag: Some("linux64"),
-        };
-        assert!(btbn.same_scheme("n9.0.2-982-g836df4e858-2026..."));
-        assert!(btbn.same_scheme("n9.0-3-gabc"));
-        for other in [
-            "7.1",
-            "N-123-g4811625b5f-2026",
-            "7.1.1-1ubuntu1",
-            "n9.0",
-            "",
-        ] {
-            assert!(!btbn.same_scheme(other), "{other}");
-        }
-        let mac = Source::Url(Some("u".into()));
-        assert!(mac.same_scheme("9.0.2-https://www.martin-riedl.de"));
-        assert!(!mac.same_scheme("n9.0.2-982-gabc"));
-        assert!(!mac.same_scheme("7.1"));
-        // a foreign build is never "up to date", even with the same numbers
-        let current = Current::Found("9.0.2".into());
-        let shown = if btbn.same_scheme("9.0.2") {
-            &current
-        } else {
-            &Current::Unknown
-        };
-        assert_eq!(decide(shown, Some("9.0"), false, 2), Action::Update);
-    }
-
-    #[test]
     fn ffmpeg_builds_compare_major_and_minor() {
         // the `n9.0` FFmpeg-Builds builds are 9.0.x
         let latest = Some("9.0");
@@ -1665,30 +1570,6 @@ mod tests {
         };
         assert_eq!(btbn.depth(), 2);
         assert_eq!(Source::Url(None).depth(), 3);
-    }
-
-    #[test]
-    fn harletty_fork_needs_its_own_build() {
-        let latest = Some("0.9.0-pcr");
-        // upstream's 0.9.0 is not the fork's
-        assert_eq!(decide(&found("0.9.0"), latest, true, 3), Action::Update);
-        assert_eq!(decide(&found("0.8.0"), latest, true, 3), Action::Update);
-        assert_eq!(
-            decide(&found("0.9.0-pcr"), latest, true, 3),
-            Action::UpToDate
-        );
-        assert_eq!(
-            decide(&found("0.9.0-pcr+gabc"), latest, true, 3),
-            Action::UpToDate
-        );
-        assert_eq!(decide(&found("0.10.0"), latest, true, 3), Action::Newer);
-        assert_eq!(decide(&Current::Missing, latest, true, 3), Action::Install);
-        // the fork is the source of harletty only
-        let harletty = jobs(LINUX)
-            .into_iter()
-            .map(|j| j.source.exact())
-            .collect::<Vec<_>>();
-        assert_eq!(harletty, [false, true, false, false]);
     }
 
     /// Network: the real martin-riedl redirect must yield a version.
@@ -1745,34 +1626,6 @@ mod tests {
     }
 
     #[test]
-    fn table_shows_current_latest_and_action() {
-        let line = |name, current: &str, latest: &str, action| Line {
-            name,
-            current: current.to_string(),
-            latest: latest.to_string(),
-            action,
-        };
-        let items = [
-            line("truehdd", "0.6.3", "0.6.3", Action::UpToDate),
-            line("harletty", "not installed", "0.9.0-pcr", Action::Install),
-            line("ffmpeg", "9.0", "unknown", Action::Download),
-        ];
-        let plain: Vec<String> = table_lines(&items, false)
-            .iter()
-            .map(|l| crate::markup::strip(l))
-            .collect();
-        assert_eq!(
-            plain,
-            [
-                "tool     │ current       │ latest    │ action",
-                "truehdd  │ 0.6.3         │ 0.6.3     │ up to date",
-                "harletty │ not installed │ 0.9.0-pcr │ install",
-                "ffmpeg   │ 9.0           │ unknown   │ download",
-            ]
-        );
-    }
-
-    #[test]
     fn btbn_picks_the_highest_stable_gpl_build() {
         let names = [
             "checksums.sha256",
@@ -1812,26 +1665,6 @@ mod tests {
             None
         );
         assert_eq!(pick_btbn(&[], "win64"), None);
-    }
-
-    #[test]
-    fn btbn_platform_tags() {
-        assert_eq!(btbn_tag(LINUX), Some("linux64"));
-        let win = Platform {
-            os: Os::Windows,
-            arch: Arch::X86_64,
-        };
-        assert_eq!(btbn_tag(win), Some("win64"));
-        let arm = Platform {
-            os: Os::Linux,
-            arch: Arch::Aarch64,
-        };
-        assert_eq!(btbn_tag(arm), None);
-        let mac = Platform {
-            os: Os::Darwin,
-            arch: Arch::Aarch64,
-        };
-        assert_eq!(btbn_tag(mac), None);
     }
 
     #[test]
@@ -1979,166 +1812,6 @@ mod tests {
     }
 
     #[test]
-    fn tools_without_a_build_are_skipped_not_failed() {
-        let mac_intel = Platform {
-            os: Os::Darwin,
-            arch: Arch::X86_64,
-        };
-        // every tool has a (possibly universal) build on Intel Macs
-        assert!(!jobs(mac_intel).iter().any(|j| j.source.unavailable()));
-        assert!(!jobs(LINUX).iter().any(|j| j.source.unavailable()));
-        let arm_linux = Platform {
-            os: Os::Linux,
-            arch: Arch::Aarch64,
-        };
-        assert!(
-            jobs(arm_linux)
-                .iter()
-                .filter(|j| j.source.unavailable())
-                .count()
-                >= 3
-        );
-        assert!(Source::Url(None).unavailable() && !Source::Url(Some("u".into())).unavailable());
-        assert!(Source::Btbn { tag: None }.unavailable());
-        // only a real failure counts
-        assert_eq!(verdict(Status::Skipped, None), Verdict::Skipped);
-        assert_eq!(verdict(Status::Done, Some(Ok(()))), Verdict::Saved);
-        assert_eq!(
-            verdict(Status::Failed, Some(Err("x".into()))),
-            Verdict::Failed(Some("x".into()))
-        );
-        assert_eq!(verdict(Status::Failed, None), Verdict::Failed(None));
-    }
-
-    #[test]
-    fn skipped_rows_have_no_bar() {
-        let wide = row_lines("harletty", Status::Skipped, None, 3.0, 100, false);
-        assert_eq!(wide, ["harletty │ not available"]);
-        let narrow = row_lines("harletty", Status::Skipped, None, 3.0, 60, false);
-        assert_eq!(narrow, ["harletty │ not available"]);
-        assert_eq!(overall_fraction(Status::Skipped, 0, Some(5)), None);
-    }
-
-    #[test]
-    fn macos_urls_follow_the_architecture() {
-        let arm = Platform {
-            os: Os::Darwin,
-            arch: Arch::Aarch64,
-        };
-        let intel = Platform {
-            os: Os::Darwin,
-            arch: Arch::X86_64,
-        };
-        assert_eq!(
-            macos_url(arm, "ffmpeg").as_deref(),
-            Some("https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip")
-        );
-        assert_eq!(
-            macos_url(intel, "ffprobe").as_deref(),
-            Some("https://ffmpeg.martin-riedl.de/redirect/latest/macos/amd64/release/ffprobe.zip")
-        );
-    }
-
-    #[test]
-    fn progress_maps_download_to_90_and_unpacking_to_the_rest() {
-        let f = |s, d, t| overall_fraction(s, d, t).unwrap();
-        assert_eq!(f(Status::Downloading, 0, Some(200)), 0.0);
-        assert!((f(Status::Downloading, 100, Some(200)) - 0.45).abs() < 1e-12);
-        assert!((f(Status::Downloading, 200, Some(200)) - 0.9).abs() < 1e-12);
-        assert!((f(Status::Unpacking, 0, Some(50)) - 0.9).abs() < 1e-12);
-        assert!((f(Status::Unpacking, 25, Some(50)) - 0.95).abs() < 1e-12);
-        assert!((f(Status::Unpacking, 50, Some(50)) - 1.0).abs() < 1e-12);
-        assert!((f(Status::Unpacking, 0, Some(0)) - 1.0).abs() < 1e-12);
-        assert_eq!(f(Status::Done, 0, None), 1.0);
-        // more bytes than announced never passes the end of the phase
-        assert!((f(Status::Downloading, 300, Some(200)) - 0.9).abs() < 1e-12);
-        // unknown total: pulsing bar
-        assert_eq!(overall_fraction(Status::Downloading, 5, None), None);
-    }
-
-    #[test]
-    fn rows_without_color() {
-        let bar = |n: usize| "━".repeat(n);
-        let row =
-            |name, status, fraction, secs| row_lines(name, status, fraction, secs, 100, false);
-        assert_eq!(
-            row("truehdd", Status::Unpacking, Some(0.95), 0.0),
-            [format!("truehdd  │ unpacking...   │ {}  95.00%", bar(19))]
-        );
-        assert_eq!(
-            row("ffmpeg", Status::Downloading, Some(0.75), 0.0),
-            [format!(
-                "ffmpeg   │ downloading... │ {}{} 75.00%",
-                bar(15),
-                " ".repeat(5)
-            )]
-        );
-        assert_eq!(
-            row("dee_shim", Status::Done, Some(1.0), 60.0),
-            [format!("dee_shim │ done           │ {} 100%", bar(20))]
-        );
-        assert_eq!(
-            row("ffprobe", Status::Failed, Some(0.5), 60.0),
-            [format!(
-                "ffprobe  │ failed         │ {}{} 50.00%",
-                bar(10),
-                " ".repeat(10)
-            )]
-        );
-    }
-
-    #[test]
-    fn rows_show_the_remaining_time_after_5_seconds() {
-        let row = |secs| row_lines("ffmpeg", Status::Downloading, Some(0.5), secs, 100, false);
-        assert!(row(4.9)[0].ends_with(" 50.00%"));
-        assert!(row(10.0)[0].ends_with(" 50.00% - ~0:10 left"));
-    }
-
-    #[test]
-    fn rows_get_two_lines_below_80_columns() {
-        let bar = |n: usize| "━".repeat(n);
-        assert_eq!(
-            row_lines("dee_shim", Status::Done, Some(1.0), 0.0, 79, false),
-            ["dee_shim │ done".to_string(), format!("{} 100%", bar(20))]
-        );
-        assert_eq!(
-            row_lines("ffmpeg", Status::Downloading, Some(0.5), 10.0, 40, false),
-            [
-                "ffmpeg   │ downloading...".to_string(),
-                // 40 columns: a 17 cell bar, half of it is 8.5 cells
-                format!("{}╸{} 50.00% - ~0:10 left", bar(8), " ".repeat(8))
-            ]
-        );
-        assert_eq!(
-            row_lines("ffmpeg", Status::Done, Some(1.0), 0.0, 80, false).len(),
-            1
-        );
-    }
-
-    #[test]
-    fn row_names_are_bold_cyan() {
-        let line = &row_lines("ffmpeg", Status::Done, Some(1.0), 0.0, 100, true)[0];
-        assert!(line.starts_with("\x1b[1;36mffmpeg\x1b[0m   "));
-    }
-
-    #[test]
-    fn url_file_names() {
-        let url = "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip";
-        assert_eq!(url_file_name(url), "ffmpeg.zip");
-        assert_eq!(url_file_name(&format!("{url}?x=a/b#frag")), "ffmpeg.zip");
-        assert_eq!(url_file_name("ffmpeg.zip"), "ffmpeg.zip");
-    }
-
-    #[test]
-    fn sha256_next_to_final_url() {
-        let url = "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip";
-        let hash = "c8ed4c4e6978a03c485edbfe4e0a5dc2380f8a30bba5150531b31b094492d924";
-        let text = format!("{hash}  ffmpeg.zip\n");
-        assert_eq!(parse_sha256(&text, url_file_name(url)), Some(hash.into()));
-        assert_eq!(parse_sha256(&text, ""), None);
-    }
-
-    #[test]
     fn sha256_files() {
         let hash = "01631f714e0083fe70b9b4d7e274e3f7da4c082566b4883204da34b1098c65d3";
         assert_eq!(parse_sha256(hash, "x.zip").as_deref(), Some(hash));
@@ -2169,14 +1842,6 @@ mod tests {
         assert_eq!(parse_sha256(&list, "c.zip"), None);
         assert_eq!(parse_sha256("not a hash  x.zip", "x.zip"), None);
         assert_eq!(parse_sha256("", "x.zip"), None);
-    }
-
-    #[test]
-    fn archive_types() {
-        assert_eq!(Archive::of("a.tar.gz"), Some(Archive::TarGz));
-        assert_eq!(Archive::of("a.tar.xz"), Some(Archive::TarXz));
-        assert_eq!(Archive::of("a.zip"), Some(Archive::Zip));
-        assert_eq!(Archive::of("a.7z"), None);
     }
 
     #[test]

@@ -33,7 +33,7 @@
 - drives the command line tools of Dolby Encoding Engine 6.7 and creates the intermediate files in the background, giving you a proper tool
 - encodes DD / DDP / DDP Atmos / TrueHD / TrueHD Atmos / AC4 / AC4 Atmos / AC4 IMS / AAC
 - encodes Dolby Atmos masters / TrueHD Atmos / DTS:X / Auro-3D to DDP Atmos / TrueHD Atmos / AC4 Atmos / AC4 IMS using truehdd and harletty
-- runs multiple encodes in parallel for batch encoding (see [config documentation](https://github.com/pcrlnd/deew/blob/main/config.md))
+- runs multiple encodes in parallel for batch encoding (see [config documentation](https://github.com/pcrlnd/deew/blob/main/docs/config.md))
 - automatic sample rate conversion using ffmpeg's soxr resampler in case of an unsupported sample rate
 - automatic channel swapping for 7.1 sources (DEE swaps Ls Rs with Lrs Rrs for some reason)
 - automatically compensates for the delay of the encoders
@@ -43,16 +43,16 @@
 The [deew tool chain](https://deew.app/tool-chain) page shows how deew connects ffprobe, ffmpeg, truehdd, harletty, dee_shim and the DEE tools, with the exact options it passes to each one for every format.
 
 # Installation, building, config
-Requirements, where deew looks for the programs, installing Dolby Encoding Engine, installing deew, GUI and Web UI, building from source: [install_build.md](https://github.com/pcrlnd/deew/blob/main/install_build.md).
+Requirements, where deew looks for the programs, installing Dolby Encoding Engine, installing deew, GUI and Web UI, building from source: [install_build.md](https://github.com/pcrlnd/deew/blob/main/docs/install_build.md).
 
-The config file (`config.toml`, created on the first run) is documented in [config.md](https://github.com/pcrlnd/deew/blob/main/config.md).
+The config file (`config.toml`, created on the first run) is documented in [config.md](https://github.com/pcrlnd/deew/blob/main/docs/config.md).
 
 # Usage
 CLI: Run `deew -h` to see the options, `deew -fh` (`--full-help`) shows all of them, including the advanced ones.
 
 Web UI (`deew-web`):
 - run it and open [http://127.0.0.1:8765](http://127.0.0.1:8765), use `--host 0.0.0.0` to make it reachable from other machines
-- login: run the `deew-web --hash-password` command and add it to your config (see [config.md](https://github.com/pcrlnd/deew/blob/main/config.md))
+- login: run the `deew-web --hash-password` command and add it to your config (see [config.md](https://github.com/pcrlnd/deew/blob/main/docs/config.md))
 
 # Examples
 <details>
