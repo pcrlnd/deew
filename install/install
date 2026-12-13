@@ -2,25 +2,14 @@
 # deew installer for Linux (x86-64) and macOS.
 #
 #   curl -fsSL https://deew.app/install | sh
-#   curl -fsSL https://deew.app/install | sh -s -- --all
 #
 # Always installs the CLI (deew). Asks whether to also install the GUI and the
 # Web UI, as one question (answers are read from the terminal; without a
-# terminal only the CLI is installed unless a flag says otherwise).
+# terminal only the CLI is installed).
 #
 # Downloads the latest GitHub release and verifies the SHA-256 of every file.
 # While it works it shows "Installing deew X..." with cycling dots (only on a
 # terminal; otherwise the line is printed once).
-#
-# Options:
-#   --gui          also install the GUI (no questions asked)
-#   --web          also install the Web UI (no questions asked)
-#   --all          install the CLI, the GUI and the Web UI (no questions asked)
-#   -y, --yes      same as --all
-#   --no-path      do not add the install folder to PATH
-#   --dir DIR      install into DIR (CLI, Web UI and, on Linux, the GUI);
-#                  for testing; the macOS GUI app still goes to Applications
-#   -h, --help     show this help
 #
 # Install folders:
 #   Linux: $HOME/.local/share/deew; with the GUI also an application menu entry
@@ -50,9 +39,9 @@ else
     C_0=''; C_BC=''; C_BY=''; C_G=''; C_D=''; C_M=''; C_R=''
 fi
 if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
-    E_0="$ESC[0m"; E_BY="$ESC[1;33m"; E_BC="$ESC[1;36m"; E_BM="$ESC[1;35m"; E_Y="$ESC[33m"; E_ERR="$ESC[38;5;231;41m"
+    E_0="$ESC[0m"; E_BY="$ESC[1;33m"; E_BM="$ESC[1;35m"; E_ERR="$ESC[38;5;231;41m"
 else
-    E_0=''; E_BY=''; E_BC=''; E_BM=''; E_Y=''; E_ERR=''
+    E_0=''; E_BY=''; E_BM=''; E_ERR=''
 fi
 
 # deew logo 1 (src/data.rs LOGOS[0]) rendered to ANSI by deew's own renderer,
@@ -61,8 +50,6 @@ fi
 LOGO_B64='ICAgICAgICAgICAgICAgICAbWzBtG1szODs1OzIzMW3ilqAgICAgICAgICAgIBtbMG0bWzBtG1szODs1OzE1OW3iloQgICAgICAgG1swbRtbMG0bWzM4OzU7MjI5beKWhOKWhOKWhOKWhOKWhCAgICAgICAgICAgICAbWzBtG1swbRtbMzg7NTsyMzFt4pagG1swbQogICAgICAgICAgICAgIBtbMG0bWzM4OzU7MjEzbeKWgCAgICAg4paEICAgICAgICAgICAgG1swbRtbMG0bWzM4OzU7MjI3beKWhBtbMG0bWzBtG1szODs1OzIyODs0ODs1OzIyN23iloDiloDiloDiloDiloDiloDiloDiloDiloDiloAbWzBtG1swbRtbMzg7NTsyMjdt4paE4paEICAgICAgICAgICAgG1swbRtbMG0bWzM4OzU7MjEzbeKWhBtbMG0KIBtbMG0bWzM4OzU7MTU5beKWoCAgICAgICAgIBtbMG0bWzBtG1szODs1OzIzMW3ilojilojiloggICAgICAgICAgICAgICAgIBtbMG0bWzBtG1szODs1OzIyMG3iloQbWzBtG1swbRtbMzg7NTsyMjY7NDg7NTsyMjBt4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjIwbeKWhBtbMG0KICAgICAgICAgICAbWzBtG1szODs1OzE5NTs0ODs1OzE1OW3iloDiloDiloAbWzBtICAgICAgICAgICAgICAgIBtbMG0bWzM4OzU7MjE0beKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhOKWhCAgICAgICAgICAbWzBtG1swbRtbMzg7NTsyMTNt4paAG1swbQogICAgICAbWzBtG1szODs1OzExN23iloTiloTiloTiloTiloQbWzBtG1swbRtbMzg7NTsxMjM7NDg7NTsxMTdt4paA4paA4paAG1swbSAgICAgG1swbRtbMzg7NTsxMTdt4paE4paE4paE4paE4paEICAgICAgG1swbRtbMG0bWzM4OzU7MjA4beKWgCAbWzBtG1swbRtbMzg7NTsxMTdt4paE4paE4paE4paE4paEIBtbMG0bWzBtG1sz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bRtbMzg7NTsyMDdt4paAG1swbRtbMG0bWzM4OzU7MjA3OzQ4OzU7MjEzbeKWgOKWgOKWgBtbMG0bWzBtG1szODs1OzIxM23iloTiloTiloQgICAgICAbWzBtG1swbRtbMzg7NTsyMDdt4paAG1swbRtbMG0bWzM4OzU7MjA3OzQ4OzU7MjEzbeKWgOKWgOKWgBtbMG0bWzBtG1szODs1OzIxM23iloTiloTiloQgICAbWzBtG1swbRtbMzg7NTsxNjNt4paE4paEIBtbMG0bWzBtG1szODs1OzIwNzs0ODs1OzIxM23iloDiloDiloAbWzBtG1swbRtbMzg7NTsyMTNt4paE4paEG1swbRtbMG0bWzM4OzU7MjA3OzQ4OzU7MjEzbeKWgOKWgOKWgOKWgBtbMG0bWzBtG1szODs1OzIxM23iloTiloQbWzBtG1swbRtbMzg7NTsyMDc7NDg7NTsyMTNt4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjA3beKWgBtbMG0KICAgICAbWzBtG1szODs1OzIyNW3iloAbWzBtG1swbRtbMzg7NTsyMjU7NDg7NTsyMzFt4paA4paA4paA4paA4paA4paA4paA4paAG1swbSAgICAbWzBtG1szODs1OzIyNW3iloAbWzBtG1swbRtbMzg7NTsyMjU7NDg7NTsyMzFt4paA4paA4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjI1beKWgCAgICAgIOKWgBtbMG0bWzBtG1szODs1OzIyNTs0ODs1OzIzMW3iloDiloDiloDiloDiloAbWzBtG1swbRtbMzg7NTsyMjVt4paAICAgICDiloAbWzBtG1swbRtbMzg7NTsyMjU7NDg7NTsyMzFt4paA4paA4paA4paAG1swbRtbMG0bWzM4OzU7MjI1beKWgOKWgBtbMG0bWzBtG1szODs1OzIyNTs0ODs1OzIzMW3iloDiloDiloDiloAbWzBtG1swbRtbMzg7NTsyMjVt4paAG1swbQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBtbMG0bWzM4OzU7MjQxbXBjUhtbMG0KICAgICAbWzBtG1szODs1OzE0MW3iloDiloDiloDiloDiloDiloDiloDiloDiloAgICAg4paA4paA4paA4paA4paA4paA4paAICAgICAg4paA4paA4paA4paA4paA4paA4paAICAgICDiloDiloDiloDiloDiloDiloDiloDiloDiloDiloDiloDiloAbWzBtCiAgICAbWzBtG1szODs1Ozk4beKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgOKWgCAg4paA4paA4paA4paA4paA4paA4paAICAgICAg4paA4paA4paA4paA4paA4paA4paAICAgICAg4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paA4paAG1swbQobWzBtG1szODs1Ozk3beKWoCAbWzBtG1swbRtbMzg7NTs2MW3iloDiloDiloAgICAgIOKWgOKWgOKWgCAg4paA4paA4paA4paA4paAICAg4paA4paA4paAICDiloAg4paA4paA4paA4paA4paA4paA4paA4paA4paAICDiloDiloDiloAgICDiloDiloDiloAgICDiloAg4paAG1swbQogICAgICAbWzBtG1szODs1OzU1beKWkSDilpEg4paRIOKWkSDilpEgICAgIOKWkSDilpEg4paRIOKWkSAgICAg4paRIOKWkSDilpEg4paRICAgICDilpEgICAgICAgICAgIOKWkSAgG1swbRtbMG0bWzM4OzU7OTdt4pagG1swbQogG1swbRtbMzg7NTsyNTJtRCBPIEwgQiBZICAgRSBOIEMgTyBEIEkgTiBHICAgRSBOIEcgSSBOIEUgICBXIFIgQSBQIFAgRSBSG1swbRtbMG0K'
 
 say()  { printf '%s\n' "$*"; }
-ok()   { printf '%s%s%s\n' "$C_G" "$*" "$C_0"; }
-warn() { printf '%sWarning:%s %s\n' "$E_Y" "$E_0" "$*" >&2; }
 die()  {
     # end an open "Installing ..." dots line first, so ERROR: starts on its own line
     if [ "$SPIN_OPEN" = 1 ]; then printf '\n'; SPIN_OPEN=0; fi
@@ -108,32 +95,6 @@ spin_end() {
     SPIN_OPEN=0
 }
 
-# ---- arguments -------------------------------------------------------------
-
-WANT_GUI=0
-WANT_WEB=0
-EXPLICIT=0
-NO_PATH=0
-DIR_OVERRIDE=''
-
-while [ $# -gt 0 ]; do
-    case "$1" in
-        --gui) WANT_GUI=1; EXPLICIT=1 ;;
-        --web) WANT_WEB=1; EXPLICIT=1 ;;
-        --all|--yes|-y) WANT_GUI=1; WANT_WEB=1; EXPLICIT=1 ;;
-        --no-path) NO_PATH=1 ;;
-        --dir)
-            [ $# -ge 2 ] || die "--dir needs a folder"
-            DIR_OVERRIDE=$2; shift ;;
-        --dir=*) DIR_OVERRIDE=${1#--dir=} ;;
-        -h|--help)
-            sed -n '2,/^$/p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true
-            exit 0 ;;
-        *) die "unknown option: $1 (see --help)" ;;
-    esac
-    shift
-done
-
 # print_logo: decode with whatever base64 this system has; print nothing if none works
 print_logo() {
     [ -n "$C_0" ] || return 0
@@ -172,7 +133,6 @@ case "$OS" in
         ;;
     *) die "unsupported system '$OS' (this script supports Linux and macOS; on Windows use install.ps1)" ;;
 esac
-[ -z "$DIR_OVERRIDE" ] || DIR=$DIR_OVERRIDE
 
 # ---- tools -----------------------------------------------------------------
 
@@ -190,10 +150,6 @@ elif command -v shasum >/dev/null 2>&1; then
     HASHER=shasum
 else
     die "neither sha256sum nor shasum found; cannot verify downloads"
-fi
-
-if [ "$PLATFORM" = macos ] && [ "$WANT_GUI" = 1 ]; then
-    command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the ${E_BM}GUI${E_0} app)"
 fi
 
 # fetch URL FILE
@@ -226,6 +182,8 @@ trap 'exit 143' TERM HUP
 
 # ---- questions -------------------------------------------------------------
 
+WANT_GUI=0
+WANT_WEB=0
 HAVE_TTY=0
 if ( : </dev/tty ) 2>/dev/null; then HAVE_TTY=1; fi
 
@@ -248,15 +206,13 @@ ask() {
     done
 }
 
-if [ "$EXPLICIT" = 0 ]; then
-    if [ "$HAVE_TTY" = 1 ]; then
-        if ask "Also install the ${C_M}GUI$C_0 and the ${C_M}Web UI$C_0?"; then WANT_GUI=1; WANT_WEB=1; fi
-    else
-        say "No terminal for questions: installing the ${C_BC}CLI$C_0 only (use --all, --gui or --web for more)."
-    fi
+if [ "$HAVE_TTY" = 1 ]; then
+    if ask "Also install the ${C_M}GUI$C_0 and the ${C_M}Web UI$C_0?"; then WANT_GUI=1; WANT_WEB=1; fi
+else
+    say "No terminal for questions: installing the ${C_BC}CLI$C_0 only."
 fi
 
-# macOS GUI needs ditto; re-check when it was chosen by the questions
+# macOS GUI needs ditto
 if [ "$PLATFORM" = macos ] && [ "$WANT_GUI" = 1 ]; then
     command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the ${E_BM}GUI${E_0} app)"
 fi
@@ -341,6 +297,7 @@ fi
 GUI_IN_DIR=0
 GUI_APPS=''
 MENU_NOTE=''
+SHORTCUT_FILE=''
 if [ "$WANT_GUI" = 1 ]; then
     if [ "$PLATFORM" = linux ]; then
         put_bin "$GUI_ASSET"
@@ -366,7 +323,7 @@ if [ "$WANT_GUI" = 1 ]; then
                 printf 'Categories=AudioVideo;Audio;\n'
                 printf 'StartupWMClass=deew-gui\n'
                 [ -z "$ICON_LINE" ] || printf '%s\n' "$ICON_LINE"
-            } >"$APPS_DIR/deew-gui.desktop" 2>/dev/null || MENU_NOTE="could not write $APPS_DIR/deew-gui.desktop"
+            } >"$APPS_DIR/deew-gui.desktop" 2>/dev/null && SHORTCUT_FILE="$APPS_DIR/deew-gui.desktop" || MENU_NOTE="could not write $APPS_DIR/deew-gui.desktop"
             command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
         else
             MENU_NOTE="could not create $APPS_DIR"
@@ -398,10 +355,62 @@ MARK_END='# <<< deew <<<'
 # quote DIR for a POSIX shell: 'a'\''b'
 sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
-add_to_path() {
-    case ":$PATH:" in
-        *":$DIR:"*) PATH_NOTE="$C_BY$DIR$C_0 is already on ${C_BY}PATH$C_0."; return 0 ;;
+# succeeds if file $1 has a line (first non-blank character not '#') that names
+# the folder $DIR, written as is or with $HOME/, ${HOME}/ or ~/ for the home
+# folder. Fixed-string matching; the folder must not be just the start of a
+# longer name (/x/deew-old, /x/deew/bin) -- a trailing '/' alone is fine.
+path_in_file() {
+    [ -f "$1" ] || return 1
+    pf_rel=''
+    case "$DIR" in "$HOME"/*) pf_rel=${DIR#"$HOME"/} ;; esac
+    DEEW_DIR="$DIR" DEEW_REL="$pf_rel" awk '
+        function namech(c) { return c != "" && index("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.", c) > 0 }
+        function has(line, d,   n, p, off, rest, c, c2) {
+            n = length(d); off = 0; rest = line
+            while ((p = index(rest, d)) > 0) {
+                c = substr(line, off + p + n, 1)
+                c2 = substr(line, off + p + n + 1, 1)
+                if (!namech(c) && (c != "/" || (c2 != "/" && !namech(c2)))) return 1
+                off += p; rest = substr(line, off + 1)
+            }
+            return 0
+        }
+        BEGIN { d = ENVIRON["DEEW_DIR"]; r = ENVIRON["DEEW_REL"] }
+        { l = $0; sub(/^[ \t]+/, "", l) }
+        l == "" || substr(l, 1, 1) == "#" { next }
+        has(l, d) || (r != "" && (has(l, "$HOME/" r) || has(l, "${HOME}/" r) || has(l, "~/" r))) { found = 1; exit }
+        END { exit found ? 0 : 1 }' "$1" 2>/dev/null
+}
+
+# succeeds if any of the given files names the folder (see path_in_file)
+path_in_files() {
+    for pf_f in "$@"; do
+        if path_in_file "$pf_f"; then return 0; fi
+    done
+    return 1
+}
+
+# succeeds if $DIR is already set up for new shells: named in a startup file
+# the shell reads
+path_is_permanent() {
+    case "$shname" in
+        zsh)
+            path_in_files "$rc" "$HOME/.zshenv" "$HOME/.zprofile" "$HOME/.zlogin" && return 0
+            pp_zd=${ZDOTDIR:-}
+            if [ -n "$pp_zd" ] && [ "$pp_zd" != "$HOME" ]; then
+                path_in_files "$pp_zd/.zshenv" "$pp_zd/.zprofile" "$pp_zd/.zlogin" "$pp_zd/.zshrc" && return 0
+            fi ;;
+        bash)
+            path_in_files "$rc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "$HOME"/.bashrc.d/* && return 0 ;;
+        fish)
+            path_in_files "$rc" "$HOME/.config/fish/config.fish" "$HOME"/.config/fish/conf.d/*.fish && return 0 ;;
+        *)
+            path_in_files "$rc" && return 0 ;;
     esac
+    return 1
+}
+
+add_to_path() {
     shname=$(basename "${SHELL:-sh}")
     rc_fish=0
     case "$shname" in
@@ -409,6 +418,17 @@ add_to_path() {
         bash) if [ "$PLATFORM" = macos ]; then rc="$HOME/.bash_profile"; else rc="$HOME/.bashrc"; fi ;;
         fish) rc="$HOME/.config/fish/conf.d/deew.fish"; rc_fish=1 ;;
         *)    rc="$HOME/.profile" ;;
+    esac
+    on_path=0
+    case ":$PATH:" in
+        *":$DIR:"*)
+            on_path=1
+            # the running session has it, but that may be left over from a
+            # startup file entry that is gone: only trust a permanent setup
+            if path_is_permanent; then
+                PATH_NOTE="$C_BY$DIR$C_0 is already on ${C_BY}PATH$C_0."
+                return 0
+            fi ;;
     esac
     qdir=$(sq "$DIR")
     if [ -f "$rc" ] && grep -qF "$MARK_BEGIN" "$rc"; then
@@ -432,18 +452,12 @@ add_to_path() {
         printf '%s\n' "$MARK_END"
     } >>"$rc"
     PATH_NOTE="Added $C_BY$DIR$C_0 to ${C_BY}PATH$C_0 in $C_BY$rc$C_0."
-    if [ "$rc_fish" = 1 ]; then
-        PATH_NOTE="$PATH_NOTE Open a new terminal, or run: set -gx PATH $qdir \$PATH"
-    else
-        PATH_NOTE="$PATH_NOTE Open a new terminal, or run: export PATH=$qdir:\"\$PATH\""
+    if [ "$on_path" = 0 ]; then
+        PATH_NOTE="$PATH_NOTE Open a new terminal."
     fi
 }
 
-if [ "$NO_PATH" = 1 ]; then
-    PATH_NOTE="${C_BY}PATH$C_0 left unchanged (--no-path)."
-else
-    add_to_path
-fi
+add_to_path
 spin_end
 
 # ---- summary ---------------------------------------------------------------
@@ -454,23 +468,52 @@ lbl() { printf '  %s%s%s%s%s\n' "$C_D" "$1" "$C_0" "$C_BY$2" "$C_0"; }
 say ""
 printf '%sInstalled:%s\n' "$C_G" "$C_0"
 FILES=$(printf '%s' "$INSTALLED" | sed "s/, /$C_0, $C_BY/g")
-lbl "Files:  " "$FILES"
+lbl "Files:    " "$FILES"
 # Folder: each install folder with the components installed there
 COMPS="${C_BC}CLI$C_0"
 [ "$GUI_IN_DIR" = 0 ] || COMPS="$COMPS, ${C_M}GUI$C_0"
 [ "$WANT_WEB" = 0 ] || COMPS="$COMPS, ${C_M}Web UI$C_0"
-printf '  %sFolder: %s%s%s%s (%s)\n' "$C_D" "$C_0" "$C_BY" "$DIR" "$C_0" "$COMPS"
-[ -z "$GUI_APPS" ] || printf '          %s%s%s (%sGUI%s)\n' "$C_BY" "$GUI_APPS" "$C_0" "$C_M" "$C_0"
-printf '  %sPATH:   %s%s\n' "$C_D" "$C_0" "$PATH_NOTE"
-[ -z "$MENU_NOTE" ] || printf '  %sMenu:   %s%s\n' "$C_D" "$C_0" "$MENU_NOTE"
-if [ "$PLATFORM" = linux ] && [ "$WANT_GUI" = 1 ]; then
-    say "  For the ${C_M}GUI$C_0 the WebKitGTK runtime is needed: ${C_BY}libwebkit2gtk-4.1-0$C_0 - Debian/Ubuntu, ${C_BY}webkit2gtk4.1$C_0 - Fedora, ${C_BY}webkit2gtk-4.1$C_0 - Arch"
+printf '  %sFolder:   %s%s%s%s (%s)\n' "$C_D" "$C_0" "$C_BY" "$DIR" "$C_0" "$COMPS"
+[ -z "$GUI_APPS" ] || printf '            %s%s%s (%sGUI%s)\n' "$C_BY" "$GUI_APPS" "$C_0" "$C_M" "$C_0"
+if [ -n "$SHORTCUT_FILE" ]; then
+    printf '  %sShortcut: %s%s%s%s\n' "$C_D" "$C_0" "$C_BY" "$SHORTCUT_FILE" "$C_0"
 fi
+printf '  %sPATH:     %s%s\n' "$C_D" "$C_0" "$PATH_NOTE"
+[ -z "$MENU_NOTE" ] || printf '  %sMenu:     %s%s\n' "$C_D" "$C_0" "$MENU_NOTE"
 say ""
+
+# webkit_hint: sets WEBKIT_LINE to the text after "needs WebKitGTK: " (the
+# same package names on every Linux), or to nothing when
+# libwebkit2gtk-4.1.so.0 is already installed (ldconfig or the usual library
+# folders). Only prints a hint, never runs anything.
+webkit_hint() {
+    WEBKIT_LINE=''
+    for wk_ld in ldconfig /sbin/ldconfig /usr/sbin/ldconfig; do
+        if "$wk_ld" -p 2>/dev/null | grep -q 'libwebkit2gtk-4\.1\.so\.0'; then return 0; fi
+    done
+    for wk_f in /usr/lib/libwebkit2gtk-4.1.so.0 /usr/lib64/libwebkit2gtk-4.1.so.0 /usr/lib/*-linux-gnu/libwebkit2gtk-4.1.so.0; do
+        if [ -e "$wk_f" ]; then return 0; fi
+    done
+    WEBKIT_LINE="${C_BY}libwebkit2gtk-4.1-0$C_0 - Debian/Ubuntu, ${C_BY}webkit2gtk4.1$C_0 - Fedora, ${C_BY}webkit2gtk-4.1$C_0 - Arch"
+    return 0
+}
+
 say "Next steps:"
-say "  1. Download the tools (everything except DEE): $C_BC$CLI_CMD -gt$C_0"
-say "  2. DEE must be installed separately: $INSTALL_DOC"
-say "  Updating: $C_BC$CLI_CMD -u$C_0"
+say "  DEE: install it separately: $INSTALL_DOC"
+say "  ${C_BC}CLI$C_0: $C_BC$CLI_CMD -gt$C_0 (download the other tools), $C_BC$CLI_CMD -u$C_0 (update)"
+if [ "$WANT_GUI" = 1 ]; then
+    if [ "$PLATFORM" = macos ]; then
+        say "  ${C_M}GUI$C_0: start it from Applications, the same commands are under Utilities"
+    else
+        if [ -n "$SHORTCUT_FILE" ]; then
+            say "  ${C_M}GUI$C_0: start it from the application menu, the same commands are under Utilities"
+        else
+            say "  ${C_M}GUI$C_0: start it with $C_BC$GUI_ASSET$C_0, the same commands are under Utilities"
+        fi
+        webkit_hint
+        [ -z "$WEBKIT_LINE" ] || say "       needs WebKitGTK: $WEBKIT_LINE"
+    fi
+fi
 if [ "$WANT_WEB" = 1 ]; then
-    say "  ${C_M}Web UI$C_0: $C_BC$WEB_CMD$C_0"
+    say "  ${C_M}Web$C_0: $C_BC$WEB_CMD$C_0, then open ${C_BY}http://127.0.0.1:8765$C_0"
 fi

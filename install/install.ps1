@@ -3,35 +3,16 @@
 #   irm https://deew.app/install.ps1 | iex
 #
 # Always installs the CLI (deew.exe). Asks whether to also install the GUI
-# and the Web UI, as one question (without a console for questions only the CLI is installed,
-# unless an option below says otherwise).
+# and the Web UI, as one question (without a console for questions only the
+# CLI is installed).
 #
 # Downloads the latest GitHub release and verifies the SHA-256 of every file.
 # While it works it shows "Installing deew X..." with cycling dots (only on a
 # real console; redirected output gets the line once).
 # Installs into %LOCALAPPDATA%\Programs\deew and adds that folder to the user
-# PATH (the machine PATH is never touched). An existing install is
-# overwritten (update); config.toml and other files there are not touched.
-#
-# Options. With "irm | iex" use the environment variables (set them first,
-# e.g.  $env:DEEW_INSTALL_ALL = 1 ); run as a file, use the parameters:
-#   -All      DEEW_INSTALL_ALL=1       CLI + GUI + Web UI, no questions
-#   -Gui      DEEW_INSTALL_GUI=1       also install the GUI, no questions
-#   -Web      DEEW_INSTALL_WEB=1       also install the Web UI, no questions
-#   -NoPath   DEEW_NO_PATH=1           do not change the user PATH
-#   -NoShortcut DEEW_NO_SHORTCUT=1     the GUI gets Desktop and Start Menu shortcuts; this skips them
-#   -Dir DIR  DEEW_INSTALL_DIR=DIR     install into DIR (for testing)
-#
-# Example:  .\install.ps1 -All -NoPath -Dir C:\temp\deew
-
-param(
-    [switch]$All,
-    [switch]$Gui,
-    [switch]$Web,
-    [switch]$NoPath,
-    [switch]$NoShortcut,
-    [string]$Dir
-)
+# PATH (the machine PATH is never touched). With the GUI it also creates
+# Desktop and Start Menu shortcuts. An existing install is overwritten
+# (update); config.toml and other files there are not touched.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads very slow in 5.1
@@ -41,13 +22,7 @@ $Repo = 'pcrlnd/deew'
 $Api = "https://api.github.com/repos/$Repo/releases/latest"
 $InstallDoc = "https://github.com/$Repo/blob/main/install_build.md"
 
-# ---- helpers (pure logic is kept in functions so it can be tested) ----------
-
-function Test-EnvFlag([string]$Name) {
-    $v = [Environment]::GetEnvironmentVariable($Name)
-    if (-not $v) { return $false }
-    return @('1', 'true', 'yes', 'y', 'on') -contains $v.Trim().ToLowerInvariant()
-}
+# ---- helpers ----------------------------------------------------------------
 
 function Format-PathEntry([string]$Entry) {
     # expand %VARS%, trim spaces, quotes and trailing backslashes
@@ -106,9 +81,6 @@ function New-DeewShortcut([string]$LinkPath, [string]$Target, [string]$WorkDir) 
     $lnk.Save()
 }
 
-# Used only to load the functions above for testing.
-if (Test-EnvFlag 'DEEW_TEST_LIB') { return }
-
 # ---- colors: same palette as deew (none with NO_COLOR or redirected output) --
 # bold cyan = deew/commands, bold yellow = file names and paths, green = success,
 # dark gray = details, white on red = ERROR.
@@ -122,14 +94,12 @@ try {
     }
 } catch { }
 
-# Segments are @(text, style) pairs; styles: plain, cyan, bold-cyan, yellow,
-# bold-yellow, bold-magenta, red, green, gray, error.
+# Segments are @(text, style) pairs; styles: plain, bold-cyan, bold-yellow,
+# bold-magenta, red, green, gray, error.
 function Get-Ansi([string]$Style) {
     $e = $script:Esc
     switch ($Style) {
-        'cyan'        { return "$e[1;36m" }
         'bold-cyan'   { return "$e[1;36m" }
-        'yellow'      { return "$e[33m" }
         'bold-yellow' { return "$e[1;33m" }
         'bold-magenta' { return "$e[1;35m" }
         'red'         { return "$e[31m" }
@@ -151,9 +121,7 @@ function Write-Segments($Segments, [switch]$NoNewline) {
             Write-Host ((Get-Ansi $style) + $text + $script:Esc + '[0m') -NoNewline
         } else {
             switch ($style) {
-                'cyan'        { Write-Host $text -NoNewline -ForegroundColor Cyan }
                 'bold-cyan'   { Write-Host $text -NoNewline -ForegroundColor Cyan }
-                'yellow'      { Write-Host $text -NoNewline -ForegroundColor Yellow }
                 'bold-yellow' { Write-Host $text -NoNewline -ForegroundColor Yellow }
                 'bold-magenta' { Write-Host $text -NoNewline -ForegroundColor Magenta }
                 'red'         { Write-Host $text -NoNewline -ForegroundColor Red }
@@ -259,37 +227,19 @@ function Write-Logo {
 function Invoke-Install {
     Write-Logo
 
-    # ---- options ------------------------------------------------------------
-    $wantGui = $Gui.IsPresent
-    $wantWeb = $Web.IsPresent
-    $explicit = $Gui.IsPresent -or $Web.IsPresent -or $All.IsPresent
-    if ($All.IsPresent -or (Test-EnvFlag 'DEEW_INSTALL_ALL')) { $wantGui = $true; $wantWeb = $true; $explicit = $true }
-    if (Test-EnvFlag 'DEEW_INSTALL_GUI') { $wantGui = $true; $explicit = $true }
-    if (Test-EnvFlag 'DEEW_INSTALL_WEB') { $wantWeb = $true; $explicit = $true }
-    $skipPath = $NoPath.IsPresent -or (Test-EnvFlag 'DEEW_NO_PATH')
-    $skipShortcut = $NoShortcut.IsPresent -or (Test-EnvFlag 'DEEW_NO_SHORTCUT')
-
-    $installDir = $Dir
-    if (-not $installDir) { $installDir = [Environment]::GetEnvironmentVariable('DEEW_INSTALL_DIR') }
-    if (-not $installDir) {
-        if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA is not set.' }
-        $installDir = Join-Path $env:LOCALAPPDATA 'Programs\deew'
-    }
-    $installDir = [IO.Path]::GetFullPath($installDir)
+    if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA is not set.' }
+    $installDir = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs\deew'))
 
     if (-not [Environment]::Is64BitOperatingSystem) { throw 'deew needs a 64-bit Windows.' }
 
+    $wantGui = $false
+    $wantWeb = $false
     $canAsk = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
-    if (-not $explicit) {
-        if ($canAsk) {
-            if (Read-YesNo @(@('Also install the ', 'plain'), @('GUI', 'bold-magenta'), @(' and the ', 'plain'), @('Web UI', 'bold-magenta'), @('?', 'plain'))) { $wantGui = $true; $wantWeb = $true }
-        } else {
-            Write-Segments @(@('No console for questions: installing the ', 'plain'), @('CLI', 'bold-cyan'), @(' only (use -All, -Gui or -Web for more).', 'plain'))
-        }
+    if ($canAsk) {
+        if (Read-YesNo @(@('Also install the ', 'plain'), @('GUI', 'bold-magenta'), @(' and the ', 'plain'), @('Web UI', 'bold-magenta'), @('?', 'plain'))) { $wantGui = $true; $wantWeb = $true }
+    } else {
+        Write-Segments @(@('No console for questions: installing the ', 'plain'), @('CLI', 'bold-cyan'), @(' only.', 'plain'))
     }
-
-    # the GUI always gets Desktop and Start Menu shortcuts (made after the install) unless -NoShortcut
-    $makeShortcut = $wantGui -and -not $skipShortcut
 
     # ---- release ------------------------------------------------------------
     $release = Invoke-RestMethod -Uri $Api -Headers @{ 'User-Agent' = 'deew-installer' } -UseBasicParsing
@@ -337,33 +287,35 @@ function Invoke-Install {
     }
 
     # ---- PATH ---------------------------------------------------------------
-    $pathSegs = @()
-    if ($skipPath) {
-        $pathSegs = @(@('PATH', 'bold-yellow'), @(' left unchanged.', 'plain'))
+    if (Add-DirToRegistryPath 'HKCU:\Environment' $installDir) {
+        Send-EnvironmentChange
+        $pathSegs = @(@('Added ', 'plain'), @($installDir, 'bold-yellow'), @(' to the user ', 'plain'), @('PATH', 'bold-yellow'), @('. Open a new terminal to use it.', 'plain'))
     } else {
-        if (Add-DirToRegistryPath 'HKCU:\Environment' $installDir) {
-            Send-EnvironmentChange
-            $pathSegs = @(@('Added ', 'plain'), @($installDir, 'bold-yellow'), @(' to the user ', 'plain'), @('PATH', 'bold-yellow'), @('. Open a new terminal to use it.', 'plain'))
-        } else {
-            $pathSegs = @(@($installDir, 'bold-yellow'), @(' is already on the user ', 'plain'), @('PATH', 'bold-yellow'), @('.', 'plain'))
-        }
-        $newSession = Get-PathWithDir $env:Path $installDir
-        if ($null -ne $newSession) { $env:Path = $newSession }
+        $pathSegs = @(@($installDir, 'bold-yellow'), @(' is already on the user ', 'plain'), @('PATH', 'bold-yellow'), @('.', 'plain'))
     }
+    $newSession = Get-PathWithDir $env:Path $installDir
+    if ($null -ne $newSession) { $env:Path = $newSession }
 
     # ---- shortcuts ----------------------------------------------------------
-    if ($makeShortcut) {
-        try {
-            $desktop = [Environment]::GetFolderPath('Desktop')
-            if ($desktop -and (Test-Path -LiteralPath $desktop)) {
-                New-DeewShortcut (Join-Path $desktop 'deew-gui.lnk') (Join-Path $installDir 'deew-gui.exe') $installDir
-            }
-        } catch { }
+    $shortcuts = @()
+    $startMenuOk = $false
+    if ($wantGui) {
         try {
             $programs = [Environment]::GetFolderPath('Programs')
             if ($programs) {
                 if (-not (Test-Path -LiteralPath $programs)) { New-Item -ItemType Directory -Path $programs -Force | Out-Null }
-                New-DeewShortcut (Join-Path $programs 'deew-gui.lnk') (Join-Path $installDir 'deew-gui.exe') $installDir
+                $lnk = Join-Path $programs 'deew-gui.lnk'
+                New-DeewShortcut $lnk (Join-Path $installDir 'deew-gui.exe') $installDir
+                $shortcuts += $lnk
+                $startMenuOk = $true
+            }
+        } catch { }
+        try {
+            $desktop = [Environment]::GetFolderPath('Desktop')
+            if ($desktop -and (Test-Path -LiteralPath $desktop)) {
+                $lnk = Join-Path $desktop 'deew-gui.lnk'
+                New-DeewShortcut $lnk (Join-Path $installDir 'deew-gui.exe') $installDir
+                $shortcuts += $lnk
             }
         } catch { }
     }
@@ -388,13 +340,24 @@ function Invoke-Install {
     }
     $folderSegs += , @(')', 'plain')
     Write-Segments $folderSegs
+    $shortcutLabel = '  Shortcut: '
+    foreach ($lnk in $shortcuts) {
+        Write-Segments @(@($shortcutLabel, 'gray'), @($lnk, 'bold-yellow'))
+        $shortcutLabel = ' ' * 12
+    }
     Write-Segments (@(, @('  PATH:     ', 'gray')) + $pathSegs)
     Write-Host ''
     Write-Host 'Next steps:'
-    Write-Segments @(@('  1. Download the tools (everything except DEE): ', 'plain'), @('deew -gt', 'bold-cyan'))
-    Write-Host "  2. DEE must be installed separately: $InstallDoc"
-    Write-Segments @(@('  Updating: ', 'plain'), @('deew -u', 'bold-cyan'))
-    if ($wantWeb) { Write-Segments @(@('  ', 'plain'), @('Web UI', 'bold-magenta'), @(': ', 'plain'), @('deew-web', 'bold-cyan')) }
+    Write-Host "  DEE: install it separately: $InstallDoc"
+    Write-Segments @(@('  CLI', 'bold-cyan'), @(': ', 'plain'), @('deew -gt', 'bold-cyan'), @(' (download the other tools), ', 'plain'), @('deew -u', 'bold-cyan'), @(' (update)', 'plain'))
+    if ($wantGui) {
+        if ($startMenuOk) {
+            Write-Segments @(@('  ', 'plain'), @('GUI', 'bold-magenta'), @(': start it from the Start menu, the same commands are under Utilities', 'plain'))
+        } else {
+            Write-Segments @(@('  ', 'plain'), @('GUI', 'bold-magenta'), @(': start it with ', 'plain'), @('deew-gui', 'bold-cyan'), @(', the same commands are under Utilities', 'plain'))
+        }
+    }
+    if ($wantWeb) { Write-Segments @(@('  ', 'plain'), @('Web', 'bold-magenta'), @(': ', 'plain'), @('deew-web', 'bold-cyan'), @(', then open ', 'plain'), @('http://127.0.0.1:8765', 'bold-yellow')) }
 }
 
 $isFile = [bool]$PSCommandPath
