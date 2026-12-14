@@ -106,16 +106,21 @@ szerkeszthető:
 [gui_web]
     progress = 'cli' # vagy 'native'
     scaling = '100%' # a deew-gui ablak nagyítása, '80%' - '150%'
+    window_size = '1100x900' # a deew-gui ablak mérete, átméretezéskor mentődik
     use_system_font = false # true: a rendszer betűtípusa az IBM Plex Sans helyett
 ```
 
 A `scaling` a `deew-gui` ablak nagyítását állítja (80-150%, alapértelmezés: 100%);
 induláskor lép életbe, ezért módosítás után indítsd újra az alkalmazást. A
 `deew-web` figyelmen kívül hagyja, ott a böngésző saját nagyítását használd
-(Ctrl +/-). A `use_system_font = true` beállítással a felület szövege a
-mellékelt IBM Plex Sans helyett az operációs rendszer betűtípusát használja
+(Ctrl +/-). A `window_size` a `deew-gui` ablak mérete pixelben (szélesség x
+magasság); akkor mentődik, ha az ablak átméretezése után 2 másodpercig nem
+változott a mérete, a maximalizált ablak mérete nem mentődik, a `deew-web` pedig
+figyelmen kívül hagyja. A `use_system_font = true` beállítással a felület szövege
+a mellékelt IBM Plex Sans helyett az operációs rendszer betűtípusát használja
 (`deew-gui` és `deew-web` esetén is; a terminál megtartja a fix szélességű
-betűtípusát). A GUI ezt a két kulcsot soha nem módosítja, kézzel szerkeszd őket.
+betűtípusát). A GUI a `scaling` és a `use_system_font` kulcsot soha nem módosítja,
+kézzel szerkeszd őket.
 
 A Kimeneti mappa mező értéke is ide kerül (`defaults.output_path`), és induláskor betöltődik.
 
@@ -160,6 +165,13 @@ formátumoknak (TrueHD Atmos input, truehdd-vel dekódolva) pedig nincs `-dm`-j�
 és `-mo`-juk. GUI kimenetben az Atmos formátumok egy extra dekódolási szakaszt
 mutatnak a truehdd-hez. Maguk az eszközök (DEE 6.7, truehdd, dee_shim) a CLI
 mellé vagy a PATH-ba kerülnek, lásd a [telepítési leírást](install_build_hu.md#hol-keresi-deew-a-programokat).
+
+A bemeneti lista alatti „Show advanced options” jelölőnégyzet megjeleníti azokat
+az opciókat, amelyeket csak a CLI teljes súgója (`-fh`) sorol fel (alapból
+rejtettek; megtartják az értéküket, és benne maradnak a parancsban). A választás a
+configba kerül (`gui_web.show_advanced_options`), a `deew-gui`-ban és a
+`deew-web`-ben egyaránt. A „Pipe” választó (`-p`, haladó) a config `defaults.pipe`
+értékét mutatja; csak DD/DDP/AC4/AAC és Measure only esetén érhető el.
 
 A „Surround phase shift” (`-sps`), „LFE low-pass filter” (`-lpf`) és „Surround
 3 dB attenuation” (`-s3a`) jelölőnégyzetek a config értékeit mutatják

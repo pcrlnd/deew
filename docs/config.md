@@ -192,9 +192,11 @@ Settings of deew-gui and deew-web. The CLI ignores this section, it only has to 
 
 - `theme = 'system'`: `'system'` follows the operating system, `'light'` or `'dark'` (deew-gui; deew-web keeps its own setting per browser).
 - `scaling = '100%'`: the zoom of the deew-gui window, `'80%'` to `'150%'` (deew-web uses the browser's zoom).
+- `window_size = '1100x900'`: the size of the deew-gui window in pixels (width x height), saved when the window was resized and kept its size for 2 seconds; a maximized window is not saved (deew-web ignores it).
 - `use_system_font = false`: `true` uses the system's font instead of the bundled IBM Plex Sans.
 - `title_bar = 'custom'`: `'custom'` draws deew-gui's own title bar, `'native'` uses the operating system's (deew-gui only, restart to apply).
 - `progress = 'cli'`: `'cli'` shows the terminal output of the CLI, `'native'` shows progress bars, warnings and pop-up prompts in the window.
+- `show_advanced_options = false`: `true` shows the options that only the full help (`-fh`) of the CLI lists in deew-gui and deew-web; the "Show advanced options" checkbox saves it.
 - `minimum_output_height = 320`: the smallest height of the output area (CLI output, progress, utilities) in pixels, the page scrolls when the window is smaller.
 
 ## [gui_web.web_users]

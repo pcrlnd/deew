@@ -1,3 +1,11 @@
+# deew 5.9.2 - 2026.12.14.:
+- new config keys in `[gui_web]`: `window_size` (deew-gui's window size) and `show_advanced_options`, `-gc` adds them
+
+# deew-gui/web 1.4.2 - 2026.12.14.:
+- `deew-gui` remembers its window size (`window_size` in `[gui_web]`): it is saved when the window was resized and kept its size for 2 seconds
+- new "Show advanced options" checkbox under the input list: the options that only `-fh` lists are hidden until it is ticked, the choice is saved in the config (`show_advanced_options`)
+- new "Pipe" select (`-p`, an advanced option), it shows the config's value (`pipe`)
+
 # deew 5.9.1 - 2026.12.13.:
 - updated dependencies
 - the config documentation moved to [docs/config.md](https://github.com/pcrlnd/deew/blob/main/docs/config.md), new config files link to it

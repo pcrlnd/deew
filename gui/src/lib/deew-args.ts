@@ -219,6 +219,24 @@ export function truehddOptionsApply(
   )
 }
 
+/** `-p` values: whether ffmpeg's audio goes straight into DEE (a pipe). */
+export const PIPE_MODES = ["auto", "always", "never"] as const
+export type PipeMode = (typeof PIPE_MODES)[number]
+
+/** The pipe select: the default is the config's (nothing is passed). */
+export type PipeModeChoice = typeof DEFAULT_MODE | PipeMode
+
+/** Whether `-p` is enabled: DD, DDP, AC4 and AAC output, and measure only. */
+export function pipeApplies(format: Format, measureOnly: boolean): boolean {
+  return (
+    measureOnly ||
+    format === "dd" ||
+    format === "ddp" ||
+    format === "ac4" ||
+    format === "aac"
+  )
+}
+
 export interface DeewOptions {
   inputs: string[]
   /** `N`, `a:N` (the Nth audio track) or `s:N` (container stream N). */
@@ -233,6 +251,8 @@ export interface DeewOptions {
   /** Integer text between -31 and 0. */
   dialnorm: string
   instances: string
+  /** `-p`: pipe mode (DD, DDP, AC4, AAC and Measure only); `DEFAULT_MODE` follows the config. */
+  pipe: PipeModeChoice
   /** `-oi`: write each output next to its input; `output` is then unused. */
   outputToInput: boolean
   /** `-on`: the name of the output file, only for a single input file; empty is none. */
@@ -281,6 +301,7 @@ export const DEFAULT_OPTIONS: Readonly<DeewOptions> = {
   drc: "none",
   dialnorm: "0",
   instances: "",
+  pipe: DEFAULT_MODE,
   outputToInput: false,
   outputName: "",
   outputTemplate: null,
@@ -311,10 +332,12 @@ export type DdFilterOption =
 
 /**
  * The config's `surround_phase_shift`, `low_pass_filter`,
- * `surround_3db_attenuation`, `truehdd_bed_conform`, `truehdd_fill_gaps` and `truehdd_warp_mode`.
+ * `surround_3db_attenuation`, `truehdd_bed_conform`, `truehdd_fill_gaps`, `truehdd_warp_mode`
+ * and `pipe`.
  */
 export type DdFilterDefaults = Record<DdFilterOption, boolean> & {
   truehddWarpMode: WarpModeConfig
+  pipe: PipeMode
 }
 
 export const PROGRAM_DD_FILTER_DEFAULTS: Readonly<DdFilterDefaults> = {
@@ -324,12 +347,14 @@ export const PROGRAM_DD_FILTER_DEFAULTS: Readonly<DdFilterDefaults> = {
   truehddBedConform: false,
   truehddFillGaps: true,
   truehddWarpMode: "",
+  pipe: "auto",
 }
 
 /** The config's values from the settings answer; anything but a boolean gives the program default. */
 export function ddFilterDefaultsOf(
   settings: Partial<Record<DdFilterOption, unknown>> & {
     truehddWarpMode?: unknown
+    pipe?: unknown
   }
 ): DdFilterDefaults {
   const pick = (key: DdFilterOption) =>
@@ -344,6 +369,7 @@ export function ddFilterDefaultsOf(
     truehddFillGaps: pick("truehddFillGaps"),
     truehddWarpMode:
       WARP_MODES.find((m) => m === settings.truehddWarpMode) ?? "",
+    pipe: PIPE_MODES.find((m) => m === settings.pipe) ?? "auto",
   }
 }
 
@@ -1181,6 +1207,13 @@ export function buildArgs(
     args.push("-dn", String(dn))
   }
   if (o.instances.trim() !== "") args.push("-in", o.instances.trim())
+  if (
+    o.pipe !== DEFAULT_MODE &&
+    o.pipe !== (layout.ddFilterDefaults ?? PROGRAM_DD_FILTER_DEFAULTS).pipe &&
+    pipeApplies(o.format, o.measureOnly)
+  ) {
+    args.push("-p", o.pipe)
+  }
 
   if (o.disableLfe && disableLfeApplies(o.format, layout.channels, o.downmix)) {
     args.push("-dl")

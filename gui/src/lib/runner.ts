@@ -290,6 +290,8 @@ export type OutputView = "cli" | "native"
 
 export interface GuiSettings {
   progress: OutputView
+  /** `gui_web.show_advanced_options`: show the options that only `-fh` lists. */
+  showAdvancedOptions: boolean
   /** `output.path`: the output directory (-o), empty uses the default. */
   output: string
   /** `output.to_input`: save each output next to its input (-oi). */
@@ -325,6 +327,8 @@ export interface LoadedGuiSettings extends GuiSettings {
   surround3dbAttenuation: boolean
   /** `truehdd_warp_mode` of the config (empty when missing). */
   truehddWarpMode: string
+  /** `pipe` of the config: 'auto', 'always' or 'never'. */
+  pipe: string
   /** `truehdd_bed_conform` of the config (false when missing). */
   truehddBedConform: boolean
   /** `truehdd_fill_gaps` of the config (true when missing). */

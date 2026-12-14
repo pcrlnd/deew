@@ -48,6 +48,7 @@ describe("buildArgs", () => {
         drc: "speech",
         dialnorm: "-27",
         instances: "50%",
+        pipe: "default",
         outputToInput: false,
         outputName: "",
         outputTemplate: null,

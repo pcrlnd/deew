@@ -22,6 +22,8 @@ import {
   disableLfeApplies,
   ddFilterApplies,
   truehddOptionsApply,
+  pipeApplies,
+  PIPE_MODES,
   WARP_MODES,
   type WarpModeChoice,
   type WarpModeConfig,
@@ -48,6 +50,8 @@ import {
   type DdpMode,
   type DdpModeChoice,
   type DeewOptions,
+  type PipeMode,
+  type PipeModeChoice,
   type DefaultModes,
   type Downmix,
   type Drc,
@@ -148,42 +152,50 @@ const CHECKBOXES: {
   flag: string
   label: string
   help: string
+  /** Only listed by the full help (-fh) of the CLI: hidden by default. */
+  advanced?: true
 }[] = [
   {
     key: "disableLfe",
     flag: "-dl",
     label: "Disable LFE",
     help: HELP.disableLfe,
+    advanced: true,
   },
   {
     key: "surroundPhaseShift",
     flag: "-sps",
     label: "Surround phase shift",
     help: HELP.surroundPhaseShift,
+    advanced: true,
   },
   {
     key: "lowPassFilter",
     flag: "-lpf",
     label: "LFE low-pass filter",
     help: HELP.lowPassFilter,
+    advanced: true,
   },
   {
     key: "surround3dbAttenuation",
     flag: "-s3a",
     label: "Surround 3 dB attenuation",
     help: HELP.surround3dbAttenuation,
+    advanced: true,
   },
   {
     key: "truehddBedConform",
     flag: "-bc",
     label: "Bed conform",
     help: HELP.truehddBedConform,
+    advanced: true,
   },
   {
     key: "truehddFillGaps",
     flag: "-fg",
     label: "Fill gaps",
     help: HELP.truehddFillGaps,
+    advanced: true,
   },
   {
     key: "keepTemp",
@@ -196,6 +208,7 @@ const CHECKBOXES: {
     flag: "-kl",
     label: "Keep log",
     help: HELP.keepLog,
+    advanced: true,
   },
   {
     key: "measureOnly",
@@ -208,6 +221,7 @@ const CHECKBOXES: {
     flag: "-la",
     label: "Long argument",
     help: HELP.longArgument,
+    advanced: true,
   },
   { key: "noPrompt", flag: "-np", label: "No prompt", help: HELP.noPrompt },
 ]
@@ -353,8 +367,9 @@ function ProbeSummaryLine({
     notes.push({ text: `Probing failed: ${probe.error}` })
   }
   for (const w of warnings) notes.push({ text: w })
+  if (summary === null && notes.length === 0) return null
   return (
-    <div className="max-w-full min-w-0 flex-auto text-xs">
+    <div className="max-w-full min-w-0 text-xs">
       {summary !== null && (
         <p className="truncate font-mono whitespace-nowrap text-muted-foreground">
           {summary}
@@ -376,6 +391,9 @@ function ProbeSummaryLine({
 interface OptionsFormProps {
   value: DeewOptions
   onChange: (next: DeewOptions) => void
+  /** Show the options that only `-fh` lists (saved in the config by the app). */
+  showAdvanced: boolean
+  onShowAdvancedChange: (show: boolean) => void
   onAddFiles: () => void
   onAddFolders: () => void
   onPickOutput: () => void
@@ -404,6 +422,8 @@ interface OptionsFormProps {
 export function OptionsForm({
   value,
   onChange,
+  showAdvanced,
+  onShowAdvancedChange,
   onAddFiles,
   onAddFolders,
   onPickOutput,
@@ -505,8 +525,23 @@ export function OptionsForm({
             </ul>
           )}
         </div>
-        <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
-          <ProbeSummaryLine probe={probe} warnings={bitrateInfo.warnings} />
+        <ProbeSummaryLine probe={probe} warnings={bitrateInfo.warnings} />
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={id("adv")}
+              checked={showAdvanced}
+              onCheckedChange={(checked) =>
+                onShowAdvancedChange(checked === true)
+              }
+            />
+            <Hint
+              text={HELP.showAdvanced}
+              render={<Label htmlFor={id("adv")} />}
+            >
+              Show advanced options
+            </Hint>
+          </div>
           <div className="ml-auto flex shrink-0 gap-1.5">
             <Button
               size="sm"
@@ -575,89 +610,100 @@ export function OptionsForm({
               disabled={waiting}
             />
           </Field>
-          <Field
-            label="DDP mode"
-            flag="--ddp-mode"
-            disabled={waiting || !ddpModeApplies(value.format, bitrateInfo)}
-            help={HELP.ddpMode}
-            htmlFor={id("ddpm")}
-          >
-            <SimpleSelect
-              id={id("ddpm")}
-              value={modeValue(value.ddpMode, defaultModes.ddp)}
-              choices={modeChoices<DdpMode>(
-                DDP_MODES,
-                defaultModes.ddp,
-                SHIM_DDP_MODES
-              )}
-              onChange={(v) => patch({ ddpMode: v as DdpModeChoice })}
+          {showAdvanced && (
+            <Field
+              label="DDP mode"
+              flag="--ddp-mode"
               disabled={waiting || !ddpModeApplies(value.format, bitrateInfo)}
-            />
-          </Field>
-          <Field
-            label="DDP Atmos mode"
-            flag="--ddp-atmos-mode"
-            disabled={waiting || !ddpAtmosModeApplies(value.format)}
-            help={HELP.ddpAtmosMode}
-            htmlFor={id("ddpam")}
-          >
-            <SimpleSelect
-              id={id("ddpam")}
-              value={modeValue(value.ddpAtmosMode, defaultModes.ddpAtmos)}
-              choices={modeChoices<DdpAtmosMode>(
-                DDP_ATMOS_MODES,
-                defaultModes.ddpAtmos,
-                SHIM_DDP_ATMOS_MODES
-              )}
-              onChange={(v) => patch({ ddpAtmosMode: v as DdpAtmosModeChoice })}
+              help={HELP.ddpMode}
+              htmlFor={id("ddpm")}
+            >
+              <SimpleSelect
+                id={id("ddpm")}
+                value={modeValue(value.ddpMode, defaultModes.ddp)}
+                choices={modeChoices<DdpMode>(
+                  DDP_MODES,
+                  defaultModes.ddp,
+                  SHIM_DDP_MODES
+                )}
+                onChange={(v) => patch({ ddpMode: v as DdpModeChoice })}
+                disabled={waiting || !ddpModeApplies(value.format, bitrateInfo)}
+              />
+            </Field>
+          )}
+          {showAdvanced && (
+            <Field
+              label="DDP Atmos mode"
+              flag="--ddp-atmos-mode"
               disabled={waiting || !ddpAtmosModeApplies(value.format)}
-            />
-          </Field>
-          <Field
-            label="AC-4 IMS mode"
-            flag="--ac4-ims-mode"
-            disabled={waiting || !ac4ImsModeApplies(value.format)}
-            help={HELP.ac4ImsMode}
-            htmlFor={id("ims")}
-          >
-            <SimpleSelect
-              id={id("ims")}
-              value={modeValue(value.ac4ImsMode, defaultModes.ac4Ims)}
-              choices={modeChoices<Ac4ImsMode>(
-                AC4_IMS_MODES,
-                defaultModes.ac4Ims,
-                []
-              )}
-              onChange={(v) =>
-                onChange(
-                  setAc4ImsMode(value, v as Ac4ImsModeChoice, defaultModes)
-                )
-              }
+              help={HELP.ddpAtmosMode}
+              htmlFor={id("ddpam")}
+            >
+              <SimpleSelect
+                id={id("ddpam")}
+                value={modeValue(value.ddpAtmosMode, defaultModes.ddpAtmos)}
+                choices={modeChoices<DdpAtmosMode>(
+                  DDP_ATMOS_MODES,
+                  defaultModes.ddpAtmos,
+                  SHIM_DDP_ATMOS_MODES
+                )}
+                onChange={(v) =>
+                  patch({ ddpAtmosMode: v as DdpAtmosModeChoice })
+                }
+                disabled={waiting || !ddpAtmosModeApplies(value.format)}
+              />
+            </Field>
+          )}
+          {showAdvanced && (
+            <Field
+              label="AC-4 IMS mode"
+              flag="--ac4-ims-mode"
               disabled={waiting || !ac4ImsModeApplies(value.format)}
-            />
-          </Field>
-          <Field
-            label="Warp mode"
-            flag="-wm"
-            disabled={
-              waiting || !truehddOptionsApply(value.format, value.measureOnly)
-            }
-            help={HELP.warpMode}
-            htmlFor={id("wm")}
-          >
-            <SimpleSelect
-              id={id("wm")}
-              value={modeValue(
-                value.warpMode,
-                ddFilterDefaults.truehddWarpMode
-              )}
-              choices={warpModeChoices(ddFilterDefaults.truehddWarpMode)}
-              onChange={(v) => patch({ warpMode: v as WarpModeChoice })}
+              help={HELP.ac4ImsMode}
+              htmlFor={id("ims")}
+            >
+              <SimpleSelect
+                id={id("ims")}
+                value={modeValue(value.ac4ImsMode, defaultModes.ac4Ims)}
+                choices={modeChoices<Ac4ImsMode>(
+                  AC4_IMS_MODES,
+                  defaultModes.ac4Ims,
+                  []
+                )}
+                onChange={(v) =>
+                  onChange(
+                    setAc4ImsMode(value, v as Ac4ImsModeChoice, defaultModes)
+                  )
+                }
+                disabled={waiting || !ac4ImsModeApplies(value.format)}
+              />
+            </Field>
+          )}
+          {showAdvanced && (
+            <Field
+              label="Warp mode"
+              flag="-wm"
               disabled={
                 waiting || !truehddOptionsApply(value.format, value.measureOnly)
               }
-            />
-          </Field>
+              help={HELP.warpMode}
+              htmlFor={id("wm")}
+            >
+              <SimpleSelect
+                id={id("wm")}
+                value={modeValue(
+                  value.warpMode,
+                  ddFilterDefaults.truehddWarpMode
+                )}
+                choices={warpModeChoices(ddFilterDefaults.truehddWarpMode)}
+                onChange={(v) => patch({ warpMode: v as WarpModeChoice })}
+                disabled={
+                  waiting ||
+                  !truehddOptionsApply(value.format, value.measureOnly)
+                }
+              />
+            </Field>
+          )}
           <Field
             label="Bitrate"
             flag="-b"
@@ -757,23 +803,50 @@ export function OptionsForm({
               disabled={waiting || !supportsDialnorm(value.format)}
             />
           </Field>
-          <Field
-            label="Instances"
-            flag="-in"
-            disabled={waiting}
-            help={HELP.instances}
-            htmlFor={id("in")}
-          >
-            <Input
-              id={id("in")}
-              className="h-7"
-              placeholder="50%"
-              value={value.instances}
-              onChange={(e) => patch({ instances: e.target.value })}
+          {showAdvanced && (
+            <Field
+              label="Instances"
+              flag="-in"
               disabled={waiting}
-              spellCheck={false}
-            />
-          </Field>
+              help={HELP.instances}
+              htmlFor={id("in")}
+            >
+              <Input
+                id={id("in")}
+                className="h-7"
+                placeholder="50%"
+                value={value.instances}
+                onChange={(e) => patch({ instances: e.target.value })}
+                disabled={waiting}
+                spellCheck={false}
+              />
+            </Field>
+          )}
+          {showAdvanced && (
+            <Field
+              label="Pipe"
+              flag="-p"
+              disabled={
+                waiting || !pipeApplies(value.format, value.measureOnly)
+              }
+              help={HELP.pipe}
+              htmlFor={id("p")}
+            >
+              <SimpleSelect
+                id={id("p")}
+                value={modeValue(value.pipe, ddFilterDefaults.pipe)}
+                choices={modeChoices<PipeMode>(
+                  PIPE_MODES,
+                  ddFilterDefaults.pipe,
+                  []
+                )}
+                onChange={(v) => patch({ pipe: v as PipeModeChoice })}
+                disabled={
+                  waiting || !pipeApplies(value.format, value.measureOnly)
+                }
+              />
+            </Field>
+          )}
         </BalancedRows>
         <Field
           label="Output directory"
@@ -829,34 +902,36 @@ export function OptionsForm({
               spellCheck={false}
             />
           </Field>
-          <Field
-            label="Output template"
-            flag="-ot"
-            disabled={templateOff}
-            help={
-              nameWins
-                ? `${HELP.outputTemplate}\n\nNot used while an output name is set.`
-                : HELP.outputTemplate
-            }
-            htmlFor={id("ot")}
-          >
-            <Input
-              id={id("ot")}
-              className="h-7"
-              placeholder={naming.configTemplate}
-              value={value.outputTemplate ?? naming.configTemplate}
-              onChange={(e) =>
-                patch({
-                  outputTemplate:
-                    e.target.value === naming.configTemplate
-                      ? null
-                      : e.target.value,
-                })
-              }
+          {showAdvanced && (
+            <Field
+              label="Output template"
+              flag="-ot"
               disabled={templateOff}
-              spellCheck={false}
-            />
-          </Field>
+              help={
+                nameWins
+                  ? `${HELP.outputTemplate}\n\nNot used while an output name is set.`
+                  : HELP.outputTemplate
+              }
+              htmlFor={id("ot")}
+            >
+              <Input
+                id={id("ot")}
+                className="h-7"
+                placeholder={naming.configTemplate}
+                value={value.outputTemplate ?? naming.configTemplate}
+                onChange={(e) =>
+                  patch({
+                    outputTemplate:
+                      e.target.value === naming.configTemplate
+                        ? null
+                        : e.target.value,
+                  })
+                }
+                disabled={templateOff}
+                spellCheck={false}
+              />
+            </Field>
+          )}
         </BalancedRows>
         <OutputNamesLine
           names={outputNames}
@@ -898,66 +973,68 @@ export function OptionsForm({
             <FlagCode flag="-oi" />
           </Hint>
         </div>
-        {CHECKBOXES.map(({ key, flag, label, help }) => {
-          const isFilter = isDdFilter(key)
-          const filterOff =
-            isFilter && !ddFilterApplies(key, value.format, value.measureOnly)
-          const off =
-            disabled ||
-            (key === "disableLfe" &&
-              !disableLfeApplies(
-                value.format,
-                probedChannels,
-                value.downmix
-              )) ||
-            filterOff
-          return (
-            <div
-              key={key}
-              className={cn(
-                "flex items-center gap-2",
-                off && "cursor-not-allowed opacity-40"
-              )}
-            >
-              <Checkbox
-                id={id(key)}
-                checked={
-                  isDdFilter(key)
-                    ? effectiveDdFilter(value, key, ddFilterDefaults)
-                    : value[key]
-                }
-                onCheckedChange={(checked) =>
-                  onChange(
-                    isDdFilter(key)
-                      ? { ...value, [key]: checked === true }
-                      : setFlag(value, key, checked === true)
-                  )
-                }
-                disabled={off}
-              />
-              <Hint
-                text={
-                  filterOff
-                    ? `${help}\n\nOnly available for ${DD_FILTER_FORMATS[key]}.`
-                    : help
-                }
-                render={
-                  <Label
-                    htmlFor={id(key)}
-                    className={cn(off && "cursor-not-allowed")}
-                  />
-                }
-              >
-                {label}
-                <FlagCode flag={flag} />
-              </Hint>
-              {key === "surroundPhaseShift" &&
-                isShimNoPhaseShift(value.format) && (
-                  <ShimBadge className="ml-0" />
+        {CHECKBOXES.filter((c) => showAdvanced || !c.advanced).map(
+          ({ key, flag, label, help }) => {
+            const isFilter = isDdFilter(key)
+            const filterOff =
+              isFilter && !ddFilterApplies(key, value.format, value.measureOnly)
+            const off =
+              disabled ||
+              (key === "disableLfe" &&
+                !disableLfeApplies(
+                  value.format,
+                  probedChannels,
+                  value.downmix
+                )) ||
+              filterOff
+            return (
+              <div
+                key={key}
+                className={cn(
+                  "flex items-center gap-2",
+                  off && "cursor-not-allowed opacity-40"
                 )}
-            </div>
-          )
-        })}
+              >
+                <Checkbox
+                  id={id(key)}
+                  checked={
+                    isDdFilter(key)
+                      ? effectiveDdFilter(value, key, ddFilterDefaults)
+                      : value[key]
+                  }
+                  onCheckedChange={(checked) =>
+                    onChange(
+                      isDdFilter(key)
+                        ? { ...value, [key]: checked === true }
+                        : setFlag(value, key, checked === true)
+                    )
+                  }
+                  disabled={off}
+                />
+                <Hint
+                  text={
+                    filterOff
+                      ? `${help}\n\nOnly available for ${DD_FILTER_FORMATS[key]}.`
+                      : help
+                  }
+                  render={
+                    <Label
+                      htmlFor={id(key)}
+                      className={cn(off && "cursor-not-allowed")}
+                    />
+                  }
+                >
+                  {label}
+                  <FlagCode flag={flag} />
+                </Hint>
+                {key === "surroundPhaseShift" &&
+                  isShimNoPhaseShift(value.format) && (
+                    <ShimBadge className="ml-0" />
+                  )}
+              </div>
+            )
+          }
+        )}
       </div>
     </div>
   )

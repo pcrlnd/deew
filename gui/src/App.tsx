@@ -166,6 +166,11 @@ export function App({ onLogout }: { onLogout?: () => void }) {
   // Output view: loaded from the config at startup, saved on every toggle.
   const [view, setView] = useState<OutputView>("cli")
   const viewRef = useRef<OutputView>("cli")
+  // "Show advanced options": loaded from the config at startup, saved on every toggle.
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const showAdvancedRef = useRef(false)
+  const advancedTouchedRef = useRef(false)
+  const settingsLoadedRef = useRef(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [translocated, setTranslocated] = useState(false)
   const [outputMinHeight, setOutputMinHeight] = useState(320)
@@ -371,6 +376,19 @@ export function App({ onLogout }: { onLogout?: () => void }) {
     }
   }, [])
 
+  // Every save sends all settings.
+  const saveSettings = useCallback(() => {
+    saveGuiSettings({
+      progress: viewRef.current,
+      showAdvancedOptions: showAdvancedRef.current,
+      output: outputRef.current,
+      toInput: toInputRef.current,
+    }).then(
+      () => setSaveError(null),
+      (e) => setSaveError(errorMessage(e))
+    )
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     guiSettings()
@@ -411,27 +429,24 @@ export function App({ onLogout }: { onLogout?: () => void }) {
           setOptions((o) => ({ ...o, output: settings.output }))
         }
         // A toggle before the answer arrives wins.
-        if (viewRef.current !== "cli") return
-        viewRef.current = settings.progress
-        setView(settings.progress)
+        if (viewRef.current === "cli") {
+          viewRef.current = settings.progress
+          setView(settings.progress)
+        }
+        settingsLoadedRef.current = true
+        if (advancedTouchedRef.current) {
+          // Toggled before the answer: saved now, with everything loaded.
+          saveSettings()
+        } else {
+          showAdvancedRef.current = settings.showAdvancedOptions === true
+          setShowAdvanced(settings.showAdvancedOptions === true)
+        }
       })
       .catch((e) => console.warn("gui settings unavailable", e))
     return () => {
       cancelled = true
     }
-  }, [])
-
-  // Every save sends both settings.
-  const saveSettings = useCallback(() => {
-    saveGuiSettings({
-      progress: viewRef.current,
-      output: outputRef.current,
-      toInput: toInputRef.current,
-    }).then(
-      () => setSaveError(null),
-      (e) => setSaveError(errorMessage(e))
-    )
-  }, [])
+  }, [saveSettings])
 
   const saveTheme = useCallback((mode: ThemeMode) => {
     saveGuiTheme(mode).then(
@@ -439,6 +454,15 @@ export function App({ onLogout }: { onLogout?: () => void }) {
       (e) => setSaveError(errorMessage(e))
     )
   }, [])
+
+  const changeShowAdvanced = (next: boolean) => {
+    advancedTouchedRef.current = true
+    showAdvancedRef.current = next
+    setShowAdvanced(next)
+    // Before the config is loaded the save would send the initial values of
+    // the other settings; the load saves it.
+    if (settingsLoadedRef.current) saveSettings()
+  }
 
   const changeView = (next: OutputView) => {
     viewRef.current = next
@@ -899,6 +923,8 @@ export function App({ onLogout }: { onLogout?: () => void }) {
             <OptionsForm
               value={options}
               onChange={setOptions}
+              showAdvanced={showAdvanced}
+              onShowAdvancedChange={changeShowAdvanced}
               defaultOutput={defaultOutput}
               dragging={dragging}
               disabled={running}

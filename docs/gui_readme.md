@@ -106,15 +106,19 @@ section, and can also be edited by hand:
 [gui_web]
     progress = 'cli' # or 'native'
     scaling = '100%' # window zoom of deew-gui, '80%' to '150%'
+    window_size = '1100x900' # size of the deew-gui window, saved when it is resized
     use_system_font = false # true: the system's font instead of IBM Plex Sans
 ```
 
 `scaling` zooms the `deew-gui` window (80-150%, default 100%); it is applied at
 startup, so restart the app after changing it. `deew-web` ignores it, use the
-browser's own zoom (Ctrl +/-). `use_system_font = true` makes the interface text
-use the operating system's font instead of the bundled IBM Plex Sans (both
-`deew-gui` and `deew-web`; the terminal keeps its monospace font). The GUI never
-changes these two keys, edit them by hand.
+browser's own zoom (Ctrl +/-). `window_size` is the size of the `deew-gui` window
+in pixels (width x height); it is saved when the window was resized and kept its
+size for 2 seconds, a maximized window is not saved, and `deew-web` ignores it.
+`use_system_font = true` makes the interface text use the operating system's font
+instead of the bundled IBM Plex Sans (both `deew-gui` and `deew-web`; the terminal
+keeps its monospace font). The GUI never changes `scaling` and `use_system_font`,
+edit them by hand.
 
 The Output directory field is saved there too (`defaults.output_path`) and loaded on startup.
 
@@ -157,6 +161,13 @@ DD/DDP/AC4/AAC, `-dn` for DD/DDP/AC4, and the Atmos formats (TrueHD Atmos input,
 decoded with truehdd) have neither `-dm` nor `-mo`. In GUI output the Atmos
 formats show an extra decode stage for truehdd. The tools themselves (DEE 6.7,
 truehdd, dee_shim) go next to the CLI or in your PATH, see the [installation notes](install_build.md#where-deew-looks-for-the-programs).
+
+The "Show advanced options" checkbox under the input list shows the options that
+only the CLI's full help (`-fh`) lists (hidden by default; they keep their values
+and stay in the command). The choice is saved in the config
+(`gui_web.show_advanced_options`), the same for `deew-gui` and `deew-web`. The
+"Pipe" select (`-p`, advanced) shows the config's `defaults.pipe`; it is for
+DD/DDP/AC4/AAC and Measure only.
 
 The "Surround phase shift" (`-sps`), "LFE low-pass filter" (`-lpf`) and
 "Surround 3 dB attenuation" (`-s3a`) checkboxes show the config's values

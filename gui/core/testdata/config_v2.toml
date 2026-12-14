@@ -47,9 +47,11 @@ summary_sections = ['input_info', 'output_info', 'other'] # deew_info, binaries,
 [gui_web]
     theme = 'system'
     scaling = '100%'
+    window_size = '1100x900' # width x height, saved when the window is resized (GUI only)
     use_system_font = false
     title_bar = 'custom' # custom / native (GUI only)
     progress = 'cli' # cli: terminal output / native: progress bars and pop-ups
+    show_advanced_options = false # show the options that only -fh lists
     minimum_output_height = 320 # pixels, the page scrolls when the window is smaller
 
 [gui_web.web_users] # name = 'hash' from deew-web --hash-password, empty: no login

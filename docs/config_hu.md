@@ -192,9 +192,11 @@ A deew-gui és a deew-web beállításai. A CLI ezt a részt figyelmen kívül h
 
 - `theme = 'system'`: a `'system'` az operációs rendszert követi, `'light'` vagy `'dark'` (deew-gui; a deew-web böngészőnként a sajátját őrzi).
 - `scaling = '100%'`: a deew-gui ablak nagyítása, `'80%'`-tól `'150%'`-ig (a deew-web a böngésző nagyítását használja).
+- `window_size = '1100x900'`: a deew-gui ablak mérete pixelben (szélesség x magasság), akkor mentődik, ha az ablak átméretezése után 2 másodpercig nem változott a mérete; a maximalizált ablak mérete nem mentődik (a deew-web figyelmen kívül hagyja).
 - `use_system_font = false`: a `true` a rendszer betűtípusát használja a beépített IBM Plex Sans helyett.
 - `title_bar = 'custom'`: a `'custom'` a deew-gui saját címsorát rajzolja, a `'native'` az operációs rendszerét használja (csak deew-gui, érvényesítéshez indítsd újra).
 - `progress = 'cli'`: a `'cli'` a CLI terminálkimenetét mutatja, a `'native'` folyamatjelzőket, figyelmeztetéseket és felugró kérdéseket mutat az ablakban.
+- `show_advanced_options = false`: a `true` megjeleníti azokat az opciókat, amelyeket csak a CLI teljes súgója (`-fh`) sorol fel, a deew-gui-ban és a deew-web-ben; a „Show advanced options” jelölőnégyzet menti.
 - `minimum_output_height = 320`: a kimeneti terület (CLI kimenet, folyamat, segédprogramok) legkisebb magassága pixelben, kisebb ablaknál az oldal görgethető.
 
 ## [gui_web.web_users]

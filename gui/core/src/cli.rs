@@ -277,6 +277,11 @@ pub fn save_gui_theme(theme: crate::settings::ThemeMode) -> Result<(), String> {
     crate::settings::save_theme(config_path().as_deref(), theme)
 }
 
+/// Saves only `gui_web.window_size` into the config next to the CLI.
+pub fn save_window_size(size: crate::settings::WindowSize) -> Result<(), String> {
+    crate::settings::save_window_size(config_path().as_deref(), size)
+}
+
 /// Probes the inputs by asking the deew CLI next to this program
 /// (`deew --probe-json`), so the answer is exactly what deew will do:
 /// folders and patterns are expanded, the ffprobe is the one deew uses.

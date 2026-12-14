@@ -14,6 +14,8 @@ use tauri::{AppHandle, Manager, State, WindowEvent};
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_plugin_opener::OpenerExt;
 
+mod window_size;
+
 /// Messages streamed to the frontend while deew runs.
 #[derive(Clone, Serialize)]
 #[serde(tag = "event", content = "data", rename_all = "camelCase")]
@@ -364,6 +366,10 @@ pub fn run() {
                     {
                         log::warn!("could not enable the native window border: {e}");
                     }
+                    // After the border: its size changes the window's.
+                    if let Some(ping) = window_size::setup(&window, settings.window_size) {
+                        app.manage(ping);
+                    }
                     let scaling = settings.scaling;
                     if scaling != 100
                         && let Err(e) = window.set_zoom(f64::from(scaling) / 100.0)
@@ -382,6 +388,12 @@ pub fn run() {
             }
         })
         .on_window_event(|window, event| {
+            if window.label() == "main"
+                && matches!(event, WindowEvent::Resized(_))
+                && let Some(ping) = window.try_state::<window_size::ResizePing>()
+            {
+                ping.ping();
+            }
             // Do not leave an encode running behind a closed window.
             if matches!(event, WindowEvent::Destroyed)
                 && let Ok(mut active) = lock(&window.state::<Runner>())

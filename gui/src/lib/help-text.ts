@@ -21,6 +21,9 @@ export const HELP = {
     "Applied dialnorm value, between -31 and 0 (in case of 0 DEE's measurement will be used).\nDoesn't work for AAC, AC4 Atmos and AC-4 IMS.\nDefault: 0",
   instances:
     "Specifies how many encodes can run at the same time.\nExamples: 1, 4, 50%\n50% means 4 on a cpu with 8 threads. One DEE can use 2 threads so 50% can utilize all threads.\nThis option overrides the config's number. Default: 50% (see config).",
+  showAdvanced:
+    "Shows the options that only the full help (-fh) of the CLI lists.\nHidden options keep their values.",
+  pipe: "ffmpeg's audio goes straight into DEE without a temp .wav.\nauto: the pipe, except on Windows when 2 or more encodes run at once.\nalways: always the pipe.\nnever: never the pipe, always a temp .wav.\nOnly works for DD/DDP/AC4/AAC and Measure only.\nDefault: from the config (pipe)",
   ddpMode:
     "Profile of 7.1 DDP, 5.1 and below are not affected.\nstandard: E-AC-3 only, 384-1792 kbps, uses dee_shim.\nbluray: AC-3 core + E-AC-3, 768-1664 kbps, also plays on AC-3 only devices.\nDefault: from the config's [defaults] (ddp_mode, ddp_atmos_mode, ac4_ims_mode) (see Utilities > Show config).",
   ac4ImsMode:

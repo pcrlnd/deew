@@ -148,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "deew"
-version = "5.9.1"
+version = "5.9.2"
 dependencies = [
  "base64",
  "console",

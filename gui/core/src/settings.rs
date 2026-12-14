@@ -1,11 +1,14 @@
 //! GUI settings, stored in the deew `config.toml` (layout v2,
 //! `config_version = 2`): `gui_web.progress`, `.scaling`, `.use_system_font`,
-//! `.theme`, `.minimum_output_height`, `.title_bar` (the CLI ignores the
+//! `.show_advanced_options`, `.window_size`, `.theme`, `.minimum_output_height`, `.title_bar` (the CLI ignores the
 //! `[gui_web]` section) and the CLI's `defaults.output_path` /
-//! `defaults.output_to_input`. Saving edits only `gui_web.progress` and the two
+//! `defaults.output_to_input`. Saving edits only `gui_web.progress`,
+//! `gui_web.show_advanced_options` and the two
 //! `defaults` output keys (the other `gui_web` keys are only written when a new
-//! `[gui_web]` section is added); `save_theme` edits only `gui_web.theme`. Both
-//! keep the rest of the file (comments, quoting, indentation) as it is.
+//! `[gui_web]` section is added); `save_theme` edits only `gui_web.theme` and
+//! `save_window_size` only `gui_web.window_size`. All keep the rest of the file
+//! (comments, quoting, indentation) as it is; every save also adds
+//! `gui_web.show_advanced_options = false` when that key is missing.
 //!
 //! A config without `config_version = 2` is read from the old v1 places
 //! (`[gui]`, `[output]`, `[default_modes]`, top-level keys) and never written:
@@ -13,6 +16,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::Mutex;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 /// What the output area of the GUI shows.
@@ -101,10 +105,37 @@ impl ThemeMode {
     }
 }
 
+/// `gui_web.window_size`: the inner size of the deew-gui window in logical
+/// pixels, written `'1100x900'`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Default for WindowSize {
+    fn default() -> Self {
+        WindowSize {
+            width: 1100,
+            height: 900,
+        }
+    }
+}
+
+impl WindowSize {
+    fn as_text(self) -> String {
+        format!("{}x{}", self.width, self.height)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GuiSettings {
     pub progress: ProgressView,
+    /// `gui_web.show_advanced_options`: show the options that only the CLI's
+    /// full help (`-fh`) lists.
+    #[serde(default)]
+    pub show_advanced_options: bool,
     /// `defaults.output_path`: the output directory (`-o`), empty uses the default.
     #[serde(default)]
     pub output: String,
@@ -131,6 +162,11 @@ pub struct GuiSettings {
     /// Read-only for the GUI: saving keeps the value in the file.
     #[serde(default)]
     pub title_bar: TitleBar,
+    /// `gui_web.window_size`: the size of the deew-gui window, '1100x900'.
+    /// Read-only for the settings save: it is saved on its own by
+    /// `save_window_size`, saving the settings keeps the value in the file.
+    #[serde(default)]
+    pub window_size: WindowSize,
 }
 
 fn default_minimum_output_height() -> u16 {
@@ -145,6 +181,7 @@ impl Default for GuiSettings {
     fn default() -> Self {
         GuiSettings {
             progress: ProgressView::default(),
+            show_advanced_options: false,
             output: String::new(),
             to_input: false,
             scaling: default_scaling(),
@@ -152,6 +189,7 @@ impl Default for GuiSettings {
             theme: ThemeMode::default(),
             minimum_output_height: default_minimum_output_height(),
             title_bar: TitleBar::default(),
+            window_size: WindowSize::default(),
         }
     }
 }
@@ -172,6 +210,20 @@ fn parse_minimum_output_height(value: Option<&toml::Value>) -> u16 {
     };
     number.map_or(default_minimum_output_height(), |n| {
         n.clamp(100, 4000) as u16
+    })
+}
+
+/// `gui_web.window_size`: `'1100x900'` (spaces and an uppercase X are fine),
+/// width clamped to 600..=16384 and height to 400..=16384 (the minimum size of
+/// the window). Anything else gives 1100x900.
+fn parse_window_size(value: Option<&toml::Value>) -> WindowSize {
+    let size = value.and_then(toml::Value::as_str).and_then(|s| {
+        let (w, h) = s.split_once(['x', 'X'])?;
+        Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))
+    });
+    size.map_or(WindowSize::default(), |(width, height)| WindowSize {
+        width: width.clamp(600, 16384),
+        height: height.clamp(400, 16384),
     })
 }
 
@@ -218,6 +270,9 @@ pub struct SettingsView {
     pub truehdd_bed_conform: bool,
     /// `defaults.truehdd_fill_gaps` of the config (true when missing).
     pub truehdd_fill_gaps: bool,
+    /// `defaults.pipe` of the config: 'auto', 'always' or 'never' (`true` is
+    /// 'auto', `false` is 'never'; 'auto' when missing or invalid).
+    pub pipe: String,
     /// `defaults.output_template` of the config (`{stem}` when missing, empty or not a string).
     pub output_template: String,
     /// macOS runs this app from a temporary copy (see `cli::is_translocated`).
@@ -238,6 +293,7 @@ impl Default for SettingsView {
             truehdd_warp_mode: String::new(),
             truehdd_bed_conform: false,
             truehdd_fill_gaps: true,
+            pipe: "auto".to_string(),
             output_template: DEFAULT_OUTPUT_TEMPLATE.to_string(),
             translocated: false,
         }
@@ -300,6 +356,21 @@ pub fn parse_output_template(text: &str) -> String {
         })
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| DEFAULT_OUTPUT_TEMPLATE.to_string())
+}
+
+/// `defaults.pipe` (v1: top-level `pipe`) of a config text as 'auto', 'always'
+/// or 'never': `true` is 'auto', `false` is 'never', a missing or invalid value
+/// gives 'auto'.
+pub fn parse_pipe(text: &str) -> String {
+    let value = Doc::new(text).and_then(|d| d.get("defaults.pipe", "pipe").cloned());
+    match value {
+        Some(toml::Value::Boolean(false)) => "never",
+        Some(toml::Value::String(s)) if s == "always" || s == "never" => {
+            return s;
+        }
+        _ => "auto",
+    }
+    .to_string()
 }
 
 /// `defaults.surround_phase_shift`, `.low_pass_filter` and
@@ -399,6 +470,7 @@ impl SettingsView {
         let (truehdd_warp_mode, truehdd_bed_conform, truehdd_fill_gaps) =
             parse_truehdd_options(&text);
         let output_template = parse_output_template(&text);
+        let pipe = parse_pipe(&text);
         SettingsView {
             settings,
             default_ddp_mode,
@@ -410,6 +482,7 @@ impl SettingsView {
             truehdd_warp_mode,
             truehdd_bed_conform,
             truehdd_fill_gaps,
+            pipe,
             output_template,
             translocated: crate::cli::is_translocated(),
             default_output: std::env::home_dir()
@@ -422,7 +495,9 @@ impl SettingsView {
 /// Comment above the `[gui_web]` section when it is added to an existing config.
 const SECTION_COMMENT: &str = "# Settings of deew-gui and deew-web:
 # progress: 'cli' shows the terminal output of the CLI, 'native' shows progress bars, warnings and pop-up prompts in the window.
+# show_advanced_options: true shows the options that only the full help (-fh) of the CLI lists.
 # scaling: zoom of the deew-gui window, '80%' to '150%' (deew-web uses the browser's zoom).
+# window_size: width x height of the deew-gui window, saved when the window is resized.
 # use_system_font: true uses the system's font instead of the bundled IBM Plex Sans.
 # theme: 'system' follows the operating system, 'light' or 'dark' (deew-gui; deew-web keeps its own per browser).
 # minimum_output_height: the smallest height of the output area (CLI output, progress, utilities) in pixels, the page scrolls when the window is smaller.
@@ -463,7 +538,11 @@ pub fn parse(text: &str) -> GuiSettings {
         .get("defaults.output_to_input", "output.to_input")
         .and_then(|v| v.as_bool())
         .unwrap_or_default();
+    let show_advanced_options = gui("show_advanced_options")
+        .and_then(|v| v.as_bool())
+        .unwrap_or_default();
     let scaling = parse_scaling(gui("scaling"));
+    let window_size = parse_window_size(gui("window_size"));
     let use_system_font = gui("use_system_font")
         .and_then(|v| v.as_bool())
         .unwrap_or_default();
@@ -478,6 +557,7 @@ pub fn parse(text: &str) -> GuiSettings {
         .unwrap_or_default();
     GuiSettings {
         progress,
+        show_advanced_options,
         output,
         to_input,
         scaling,
@@ -485,6 +565,7 @@ pub fn parse(text: &str) -> GuiSettings {
         theme,
         minimum_output_height,
         title_bar,
+        window_size,
     }
 }
 
@@ -554,7 +635,12 @@ fn bool_value(value: bool) -> Value {
 fn gui_web_keys(settings: &GuiSettings) -> Result<Vec<(&'static str, Value)>, String> {
     Ok(vec![
         ("progress", literal(settings.progress.as_str())?),
+        (
+            "show_advanced_options",
+            bool_value(settings.show_advanced_options),
+        ),
         ("scaling", literal(&format!("{}%", settings.scaling))?),
+        ("window_size", literal(&settings.window_size.as_text())?),
         ("use_system_font", bool_value(settings.use_system_font)),
         ("theme", literal(settings.theme.as_str())?),
         (
@@ -568,9 +654,11 @@ fn gui_web_keys(settings: &GuiSettings) -> Result<Vec<(&'static str, Value)>, St
 /// The text of a new `[gui_web]` section (with its comment).
 fn gui_web_block(s: &GuiSettings) -> String {
     format!(
-        "{SECTION_COMMENT}[gui_web]\n    progress = '{}'\n    scaling = '{}%'\n    use_system_font = {}\n    theme = '{}'\n    minimum_output_height = {}\n    title_bar = '{}'\n",
+        "{SECTION_COMMENT}[gui_web]\n    progress = '{}'\n    show_advanced_options = {}\n    scaling = '{}%'\n    window_size = '{}'\n    use_system_font = {}\n    theme = '{}'\n    minimum_output_height = {}\n    title_bar = '{}'\n",
         s.progress.as_str(),
+        s.show_advanced_options,
         s.scaling,
+        s.window_size.as_text(),
         s.use_system_font,
         s.theme.as_str(),
         s.minimum_output_height,
@@ -619,6 +707,11 @@ fn edit_gui_web(
         for (key, value) in keys {
             set_key(table, key, value);
         }
+        // Every GUI save fills in this key when it is missing; a value that is
+        // there (also `true`) is kept.
+        if !table.contains_key("show_advanced_options") {
+            set_key(table, "show_advanced_options", bool_value(false));
+        }
     }
     Ok(true)
 }
@@ -639,7 +732,13 @@ pub fn update_text(text: &str, settings: &GuiSettings) -> Result<String, String>
 
     let had_gui = edit_gui_web(
         &mut doc,
-        vec![("progress", literal(settings.progress.as_str())?)],
+        vec![
+            ("progress", literal(settings.progress.as_str())?),
+            (
+                "show_advanced_options",
+                bool_value(settings.show_advanced_options),
+            ),
+        ],
         settings,
     )?;
     let had_defaults = edit_section(
@@ -670,21 +769,44 @@ pub fn update_text(text: &str, settings: &GuiSettings) -> Result<String, String>
     Ok(out)
 }
 
-/// Returns the config text with only `gui_web.theme` set, everything else
-/// kept. A missing `[gui_web]` section is added with the default values.
-pub fn update_theme_text(text: &str, theme: ThemeMode) -> Result<String, String> {
+/// Returns the config text with only the `gui_web` key `name` set, everything
+/// else kept. A missing `[gui_web]` section is added with `full`'s values.
+fn update_gui_key_text(
+    text: &str,
+    name: &'static str,
+    value: Value,
+    full: &GuiSettings,
+) -> Result<String, String> {
     let mut doc = parse_v2_for_edit(text)?;
-    let full = GuiSettings {
-        theme,
-        ..GuiSettings::default()
-    };
-    if edit_gui_web(&mut doc, vec![("theme", literal(theme.as_str())?)], &full)? {
+    if edit_gui_web(&mut doc, vec![(name, value)], full)? {
         return Ok(doc.to_string());
     }
     let mut out = doc.to_string();
     blank_line(&mut out);
-    out.push_str(&gui_web_block(&full));
+    out.push_str(&gui_web_block(full));
     Ok(out)
+}
+
+/// Returns the config text with only `gui_web.theme` set (and a missing
+/// `gui_web.show_advanced_options` added as false), everything else kept. A
+/// missing `[gui_web]` section is added with the default values.
+pub fn update_theme_text(text: &str, theme: ThemeMode) -> Result<String, String> {
+    let full = GuiSettings {
+        theme,
+        ..GuiSettings::default()
+    };
+    update_gui_key_text(text, "theme", literal(theme.as_str())?, &full)
+}
+
+/// Returns the config text with only `gui_web.window_size` set (and a missing
+/// `gui_web.show_advanced_options` added as false), everything else kept. A
+/// missing `[gui_web]` section is added with the default values.
+pub fn update_window_size_text(text: &str, size: WindowSize) -> Result<String, String> {
+    let full = GuiSettings {
+        window_size: size,
+        ..GuiSettings::default()
+    };
+    update_gui_key_text(text, "window_size", literal(&size.as_text())?, &full)
 }
 
 /// Settings from the config file; the default without a path or file.
@@ -694,29 +816,41 @@ pub fn load(path: Option<&Path>) -> GuiSettings {
         .unwrap_or_default()
 }
 
-/// Writes the settings into the existing config file. The file is not
-/// created: a config with only `[gui_web]` would make the CLI fail on missing keys.
-pub fn save(path: Option<&Path>, settings: &GuiSettings) -> Result<(), String> {
+/// The saves are read-modify-write and can come from two threads (the
+/// settings command and the window size worker).
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Edits the existing config file with `update` (the text in, the new text out).
+/// The file is not created: a config with only `[gui_web]` would make the CLI
+/// fail on missing keys.
+fn save_with(
+    path: Option<&Path>,
+    update: impl FnOnce(&str) -> Result<String, String>,
+) -> Result<(), String> {
+    let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = path.filter(|path| path.is_file()).ok_or(NOT_FOUND)?;
     let text =
         std::fs::read_to_string(path).map_err(|e| format!("cannot read config.toml: {e}"))?;
-    let updated = update_text(&text, settings)?;
+    let updated = update(&text)?;
     if updated != text {
         std::fs::write(path, updated).map_err(|e| format!("cannot write config.toml: {e}"))?;
     }
     Ok(())
 }
 
+/// Writes the settings into the existing config file.
+pub fn save(path: Option<&Path>, settings: &GuiSettings) -> Result<(), String> {
+    save_with(path, |text| update_text(text, settings))
+}
+
 /// Writes only `gui_web.theme` into the existing config file.
 pub fn save_theme(path: Option<&Path>, theme: ThemeMode) -> Result<(), String> {
-    let path = path.filter(|path| path.is_file()).ok_or(NOT_FOUND)?;
-    let text =
-        std::fs::read_to_string(path).map_err(|e| format!("cannot read config.toml: {e}"))?;
-    let updated = update_theme_text(&text, theme)?;
-    if updated != text {
-        std::fs::write(path, updated).map_err(|e| format!("cannot write config.toml: {e}"))?;
-    }
-    Ok(())
+    save_with(path, |text| update_theme_text(text, theme))
+}
+
+/// Writes only `gui_web.window_size` into the existing config file.
+pub fn save_window_size(path: Option<&Path>, size: WindowSize) -> Result<(), String> {
+    save_with(path, |text| update_window_size_text(text, size))
 }
 
 #[cfg(test)]
@@ -727,6 +861,7 @@ mod tests {
     fn native() -> GuiSettings {
         GuiSettings {
             progress: ProgressView::Native,
+            show_advanced_options: true,
             ..GuiSettings::default()
         }
     }
@@ -737,8 +872,20 @@ mod tests {
         assert_eq!(parse(&updated), native());
         assert_eq!(
             updated,
-            TEMPLATE.replace("progress = 'cli'", "progress = 'native'")
+            TEMPLATE
+                .replace("progress = 'cli'", "progress = 'native'")
+                .replace(
+                    "show_advanced_options = false",
+                    "show_advanced_options = true"
+                )
         );
+        // A config without the key gets it.
+        let without: String = TEMPLATE
+            .lines()
+            .filter(|l| !l.contains("show_advanced_options"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        assert!(parse(&update_text(&without, &native()).unwrap()).show_advanced_options);
 
         let back = update_text(&updated, &GuiSettings::default()).unwrap();
         assert_eq!(parse(&back), GuiSettings::default());
@@ -748,6 +895,56 @@ mod tests {
         );
         // Setting the same value again changes nothing.
         assert_eq!(update_text(&updated, &native()).unwrap(), updated);
+    }
+
+    #[test]
+    fn window_size_is_updated_alone() {
+        let size = WindowSize {
+            width: 1300,
+            height: 750,
+        };
+        let updated = update_window_size_text(TEMPLATE, size).unwrap();
+        assert_eq!(updated, TEMPLATE.replace("'1100x900'", "'1300x750'"));
+        assert_eq!(parse(&updated).window_size, size);
+
+        let without = TEMPLATE.replace("    window_size = '1100x900' # width x height, saved when the window is resized (GUI only)\n", "");
+        assert_ne!(without, TEMPLATE);
+        let added = update_window_size_text(&without, size).unwrap();
+        assert_eq!(parse(&added).window_size, size);
+
+        let text = |v: &str| TEMPLATE.replace("'1100x900'", v);
+        assert_eq!(parse(&text("' 700 X 500 '")).window_size.width, 700);
+        for bad in ["'big'", "'1100'", "5", "'-1x900'"] {
+            assert_eq!(parse(&text(bad)).window_size, WindowSize::default());
+        }
+        assert_eq!(
+            parse(&text("'10x99999'")).window_size,
+            WindowSize {
+                width: 600,
+                height: 16384
+            }
+        );
+        assert_eq!(parse(&without).window_size, WindowSize::default());
+
+        // A missing show_advanced_options is added as false, `true` is kept.
+        let no_show: String = TEMPLATE
+            .lines()
+            .filter(|l| !l.contains("show_advanced_options"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        for text in [
+            update_window_size_text(&no_show, size).unwrap(),
+            update_theme_text(&no_show, ThemeMode::Dark).unwrap(),
+        ] {
+            assert!(text.contains("    show_advanced_options = false\n"));
+        }
+        let shown = TEMPLATE.replace(
+            "show_advanced_options = false",
+            "show_advanced_options = true",
+        );
+        let kept = update_window_size_text(&shown, size).unwrap();
+        assert!(parse(&kept).show_advanced_options);
+        assert!(parse(&update_theme_text(&shown, ThemeMode::Dark).unwrap()).show_advanced_options);
     }
 
     #[test]
