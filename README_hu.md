@@ -43,6 +43,20 @@
 A [deew tool chain](https://deew.app/tool-chain) oldal megmutatja, hogyan köti össze a deew az ffprobe-ot, az ffmpeg-et, a truehdd-t, a dee_shim-et és a DEE eszközeit, és formátumonként pontosan milyen opciókat ad át mindegyiknek.
 
 # Telepítés, buildelés, config
+Telepítés vagy frissítés a legújabb kiadásra:
+
+Windows (PowerShell):
+```powershell
+irm https://deew.app/install.ps1 | iex
+```
+
+Linux / macOS:
+```sh
+curl -fsSL https://deew.app/install | sh
+```
+
+Hozzáadja a deew-t a PATH-hoz, a GUI-hoz Windowson Asztal/Start menü parancsikonokat, Linuxon menübejegyzést készít, macOS-en az Applications mappába teszi az appot. A GUI és a Web UI opcionális.
+
 Követelmények, hol keresi deew a programokat, a Dolby Encoding Engine telepítése, a deew, a GUI és a Web UI telepítése, a buildelés forrásból: [install_build_hu.md](https://github.com/pcrlnd/deew/blob/main/docs/install_build_hu.md).
 
 A config fájl (`config.toml`, az első futtatáskor készül) leírása: [config_hu.md](https://github.com/pcrlnd/deew/blob/main/docs/config_hu.md).

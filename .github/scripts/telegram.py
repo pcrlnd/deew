@@ -2,21 +2,20 @@
 """Telegram build notifications for the Build workflow (stdlib only)."""
 import argparse
 import html
+import http.client
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-PLATFORMS = [
-    ("🐧", ["deew", "deew-gui", "deew-web"]),
-    ("🪟", ["deew.exe", "deew-gui.exe", "deew-web.exe"]),
-    ("🍎", ["deew-macos", "deew-gui-macos.zip", "deew-web-macos"]),
-]
+RETRIES = 4
+RETRY_WAIT = 10  # seconds
 
 ROWS = [
-    ("🪟", "Windows", ["deew.exe", "deew-gui.exe", "deew-web.exe"]),
+    ("🪟", "Win", ["deew.exe", "deew-gui.exe", "deew-web.exe"]),
     ("🐧", "Linux", ["deew", "deew-gui", "deew-web"]),
     ("🍎", "macOS", ["deew-macos", "deew-gui-macos.zip", "deew-web-macos"]),
 ]
@@ -163,24 +162,6 @@ def start_text(args):
     )
 
 
-def done_html(args):
-    base = f"https://github.com/{args.repo}/releases"
-    link = lambda name: (
-        f'<a href="{html.escape(f"{base}/download/{args.version}/{name}")}">{html.escape(name)}</a>'
-    )
-    assets = read_assets(args.assets)
-    lines = []
-    for emoji, names in PLATFORMS:
-        found = [link(n) for n in names if n in assets]
-        if found:
-            lines.append(f"{emoji} " + " - ".join(found))
-    return (
-        f'✅ <b><a href="{html.escape(f"{base}/tag/{args.version}")}">'
-        f"{title_text(args, html.escape)}</a></b>"
-        f" {verb(args)} out!" + (f"\n{build_time(args)}" if args.started_at else "") + "\n\n" + "\n".join(lines)
-    ).rstrip()
-
-
 def md_escape(text):
     return "".join("\\" + c if c in "[]()|*_`\\" else c for c in text)
 
@@ -200,6 +181,23 @@ def binaries_table(args, assets):
     if not rows:
         return ""
     return "| | CLI | GUI | Web |\n|:--|:--|:--|:--|\n" + "\n".join(rows) + "\n"
+
+
+INSTALL_TITLE = "Install or update (latest release)"
+INSTALL_WIN = "Win (PowerShell):<br>`irm https://deew.app/install.ps1 {pipe} iex`"
+INSTALL_UNIX = "Linux / macOS:<br>`curl -fsSL https://deew.app/install {pipe} sh`"
+INSTALL_NOTE = (
+    "Adds deew to PATH, for the GUI it creates Desktop/Start Menu shortcuts on Windows, "
+    "app menu entry on Linux, the app in Applications on macOS. "
+    "The GUI and the Web UI are optional."
+)
+
+
+def install_table(escape_pipe):
+    """The markdown table with the install commands; GitHub needs the pipes escaped."""
+    pipe = "\\|" if escape_pipe else "|"
+    cell = "<br>".join([INSTALL_WIN, INSTALL_UNIX, INSTALL_NOTE]).replace("{pipe}", pipe)
+    return f"| {INSTALL_TITLE} |\n|:--|\n| {cell} |\n"
 
 
 def notes_block(name, version, suffix, built, text):
@@ -233,7 +231,8 @@ def release_notes(args):
             notes_block("deew-gui/web", gui_version, "", built.get("gui-web"),
                         gui_paragraph(gui_version, args.changelog))
         )
-    return (table + "\n" if table else "") + "\n\n".join(blocks) + ("\n" if blocks else "")
+    table += ("\n" if table else "") + install_table(True)
+    return table + "\n" + "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
 def done_markdown(args):
@@ -246,10 +245,11 @@ def done_markdown(args):
     table = binaries_table(args, assets)
     if table:
         out += table + "\n"
+    out += install_table(False)
     return out.rstrip("\n")
 
 
-def post(token, method, body, content_type):
+def post_once(token, method, body, content_type):
     req = urllib.request.Request(
         f"https://api.telegram.org/bot{token}/{method}",
         data=body,
@@ -263,21 +263,24 @@ def post(token, method, body, content_type):
         except Exception:
             desc = ""
         raise TelegramError(f"Telegram error (HTTP {e.code}): {desc}") from None
-    except urllib.error.URLError as e:
-        raise TelegramError(f"Telegram request failed: {e.reason}") from None
+    except (OSError, http.client.HTTPException) as e:
+        why = getattr(e, "reason", None) or str(e) or type(e).__name__
+        raise TelegramError(f"Telegram request failed: {why}") from None
 
 
-def send_fallback(args, text):
-    body = json.dumps(
-        {
-            "chat_id": args.chat,
-            "text": text,
-            "parse_mode": "HTML",
-            "link_preview_options": {"is_disabled": True},
-            "reply_markup": reply_markup(args),
-        }
-    ).encode()
-    post(args.token, "sendMessage", body, "application/json")
+def post(token, method, body, content_type):
+    """post_once, retried RETRIES times, RETRY_WAIT seconds apart."""
+    for attempt in range(RETRIES + 1):
+        try:
+            return post_once(token, method, body, content_type)
+        except TelegramError as e:
+            if attempt == RETRIES:
+                raise
+            print(
+                f"Warning: {method} failed, retrying in {RETRY_WAIT} s ({attempt + 1}/{RETRIES}): {e}",
+                file=sys.stderr,
+            )
+            time.sleep(RETRY_WAIT)
 
 
 def send_rich(args, markdown):
@@ -336,19 +339,12 @@ def run():
         post(args.token, "sendMessage", body, "application/json")
         return
 
-    text = done_html(args)
     markdown = done_markdown(args)
     if args.dry_run:
         print(markdown)
         print(f"[button: Changelog -> {reply_markup(args)['inline_keyboard'][0][0]['url']}]")
-        print("--- fallback text ---")
-        print(text)
         return
-    try:
-        send_rich(args, markdown)
-    except TelegramError as e:
-        print(f"Warning: sendRichMessage failed, falling back to sendMessage: {e}", file=sys.stderr)
-        send_fallback(args, text)
+    send_rich(args, markdown)
 
 
 if __name__ == "__main__":

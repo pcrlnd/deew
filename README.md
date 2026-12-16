@@ -43,6 +43,20 @@
 The [deew tool chain](https://deew.app/tool-chain) page shows how deew connects ffprobe, ffmpeg, truehdd, harletty, dee_shim and the DEE tools, with the exact options it passes to each one for every format.
 
 # Installation, building, config
+Install or update to the latest release:
+
+Windows (PowerShell):
+```powershell
+irm https://deew.app/install.ps1 | iex
+```
+
+Linux / macOS:
+```sh
+curl -fsSL https://deew.app/install | sh
+```
+
+Adds deew to PATH, for the GUI it creates Desktop/Start Menu shortcuts on Windows, app menu entry on Linux, the app in Applications on macOS. The GUI and the Web UI are optional.
+
 Requirements, where deew looks for the programs, installing Dolby Encoding Engine, installing deew, GUI and Web UI, building from source: [install_build.md](https://github.com/pcrlnd/deew/blob/main/docs/install_build.md).
 
 The config file (`config.toml`, created on the first run) is documented in [config.md](https://github.com/pcrlnd/deew/blob/main/docs/config.md).
