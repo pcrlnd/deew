@@ -1678,8 +1678,7 @@ export default function ToolChain() {
                     <code>thd-atmos</code>, <code>ac4-atmos</code> and{" "}
                     <code>ac4-ims</code> (DTS:X, or Auro-3D in 24-bit DTS-HD MA,
                     or in 24-bit 5.1 / 7.1 FLAC, PCM and TrueHD without Atmos
-                    through a wav pipe, <code>--codec wav</code>, with a
-                    harletty that reads PCM; an older one is ignored for those).{" "}
+                    through a wav pipe, <code>--codec wav</code>).{" "}
                     <code>info</code> tells whether the track is DTS:X or
                     Auro-3D, which makes it an Atmos source; a DTS track without
                     either is refused by the Atmos formats, and is a 5.1 / 7.1
@@ -1726,7 +1725,7 @@ export default function ToolChain() {
                     {"\n"}
                     <span className="p">{"harletty"}</span>
                     {
-                      " --log-format json --loglevel info decode --codec dts --bed-conform "
+                      " --log-format json --loglevel info decode --codec dts --threads 0 --bed-conform "
                     }
                     <span className="c">{"[--warp-mode M]"}</span>
                     {" --output-path "}

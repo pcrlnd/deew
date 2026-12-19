@@ -977,8 +977,9 @@ pub fn harletty_info_args(harletty: &str, input: &str, wav: bool) -> Vec<String>
 /// master set truehdd writes. The log is JSON for deew to read. The bed is
 /// always conformed (an Atmos bed can't hold the corner heights of DTS:X and
 /// Auro-3D, they become static objects). `warp_mode` is passed only when set.
-/// All cores decode the stream. No `--no-estimate-progress`: DTS has no frame
-/// counting pre-pass, and harletty skips it for the stdin anyway.
+/// `--threads 0` (DTS input only) decodes on all cores, harletty's default is
+/// one thread; the output is identical. No `--no-estimate-progress`: DTS has
+/// no frame counting pre-pass, and harletty skips it for the stdin anyway.
 pub fn harletty_decode_args(
     harletty: &str,
     input: &str,
@@ -999,7 +1000,7 @@ pub fn harletty_decode_args(
         "decode",
     ]));
     if !wav {
-        args.extend(strings(&["--codec", "dts"]));
+        args.extend(strings(&["--codec", "dts", "--threads", "0"]));
     }
     args.push("--bed-conform".to_string());
     if let Some(mode) = warp_mode {

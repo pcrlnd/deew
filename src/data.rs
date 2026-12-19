@@ -265,10 +265,10 @@ impl ErrorKind {
                 "[bold yellow]harletty[/bold yellow] is required for DTS:X and Auro-3D sources of the Atmos formats and AC-4 IMS (to read and decode them), put harletty next to deew or in your PATH, or get it with [bold yellow]-gt[/bold yellow] (https://github.com/harletty/harletty-bridge)"
             }
             Self::HarlettyOld => {
-                "harletty [bold yellow]🤠[/bold yellow] is too old, deew needs 0.9.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
+                "harletty [bold yellow]🤠[/bold yellow] is too old, deew needs 0.10.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::HarlettyVersion => {
-                "can't read the version of harletty, deew needs 0.9.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
+                "can't read the version of harletty, deew needs 0.10.0 or newer: update it with [bold yellow]-gt[/bold yellow]"
             }
             Self::HarlettyInfo => "harletty couldn't read 🤠",
             Self::ShimDdp71 => {
@@ -293,10 +293,10 @@ impl ErrorKind {
                 "the channel layout [bold yellow]🤠[/bold yellow] is not supported, 5 channels have to be 5.0 and 7 channels 7.0 (no LFE)."
             }
             Self::AtmosInput => {
-                "[bold yellow]ddp-atmos[/bold yellow], [bold yellow]thd-atmos[/bold yellow] and [bold yellow]ac4-atmos[/bold yellow] need a TrueHD Atmos, DTS:X or Auro-3D (24-bit DTS-HD MA, FLAC, PCM or TrueHD with a harletty that reads PCM) input or an Atmos master, [bold yellow]🤠[/bold yellow] is none of them."
+                "[bold yellow]ddp-atmos[/bold yellow], [bold yellow]thd-atmos[/bold yellow] and [bold yellow]ac4-atmos[/bold yellow] need a TrueHD Atmos, DTS:X or Auro-3D (24-bit DTS-HD MA, FLAC, PCM or TrueHD) input or an Atmos master, [bold yellow]🤠[/bold yellow] is none of them."
             }
             Self::AtmosNoAtmos => {
-                "[bold yellow]ddp-atmos[/bold yellow], [bold yellow]thd-atmos[/bold yellow] and [bold yellow]ac4-atmos[/bold yellow] need a TrueHD Atmos, DTS:X or Auro-3D (24-bit DTS-HD MA, FLAC, PCM or TrueHD with a harletty that reads PCM) input or an Atmos master, [bold yellow]🤠[/bold yellow] has no Atmos, DTS:X or Auro-3D."
+                "[bold yellow]ddp-atmos[/bold yellow], [bold yellow]thd-atmos[/bold yellow] and [bold yellow]ac4-atmos[/bold yellow] need a TrueHD Atmos, DTS:X or Auro-3D (24-bit DTS-HD MA, FLAC, PCM or TrueHD) input or an Atmos master, [bold yellow]🤠[/bold yellow] has no Atmos, DTS:X or Auro-3D."
             }
             Self::ThdMonoInput => {
                 "input channels for TrueHD encoding can only be [bold yellow]2[/bold yellow]/[bold yellow]6[/bold yellow]/[bold yellow]8[/bold yellow]. "

@@ -253,9 +253,8 @@ pub fn parse_truehdd_version(output: &str) -> Option<String> {
     words.next().map(str::to_string)
 }
 
-/// `0.9.0` from the output of `harletty taxonomy`, one JSON object whose
-/// `harletty` field is the crate version. (`harletty --version` only prints
-/// a git hash.)
+/// `0.10.0` from the output of `harletty taxonomy`, one JSON object whose
+/// `harletty` field is the crate version.
 pub fn parse_harletty_version(output: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(output.lines().next()?).ok()?;
     let version = value.get("harletty")?.as_str()?.trim();
@@ -277,9 +276,9 @@ pub fn parse_shim_version(output: &str) -> Option<String> {
 pub const MIN_SHIM: [u64; 3] = [0, 5, 0];
 /// The oldest truehdd deew works with.
 pub const MIN_TRUEHDD: [u64; 3] = [0, 8, 0];
-/// The oldest harletty deew works with (the first release with `info --json`,
-/// `taxonomy` and the DTS input of `decode`).
-pub const MIN_HARLETTY: [u64; 3] = [0, 9, 0];
+/// The oldest harletty deew works with: the first release with `--codec wav`
+/// (Auro-3D from PCM), besides `info --json` and `taxonomy`.
+pub const MIN_HARLETTY: [u64; 3] = [0, 10, 0];
 
 /// `[0, 1, 0]` from `0.1.0+282-g0301b3e`: the numbers before the first `+`
 /// or `-` (build metadata and pre-release tags are ignored). Missing parts

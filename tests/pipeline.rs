@@ -264,7 +264,7 @@ wav=""; prev=""; codec="DTS-HD MA"
 for a in "$@"; do if [ "$prev" = "--codec" ] && [ "$a" = wav ]; then wav=1; fi; prev="$a"; done
 if [ -n "$wav" ]; then codec=PCM; fi
 if [ "$cmd" = taxonomy ]; then
-  echo '{"schema":1,"harletty":"'"${FAKE_HARLETTY_VERSION:-0.9.0}"'","build":"fake","taxonomy":4}'
+  echo '{"schema":1,"harletty":"'"${FAKE_HARLETTY_VERSION:-0.10.0}"'","build":"fake","taxonomy":4}'
   exit 0
 fi
 log "$@"
@@ -282,7 +282,7 @@ done
 if [ "$cmd" = info ]; then
   # harletty stops reading early, ffmpeg gets a broken pipe
   if [ "$last" = "-" ]; then head -c 1000 > /dev/null; fi
-  head='{"schema":1,"harletty":"0.9.0","build":"fake","taxonomy":4,'
+  head='{"schema":1,"harletty":"0.10.0","build":"fake","taxonomy":4,'
   # plain PCM has no Auro-3D unless a test says so
   spatial="${FAKE_SPATIAL:-dtsx}"
   if [ -z "$FAKE_SPATIAL" ] && [ -n "$wav" ]; then spatial=plain; fi
@@ -1547,7 +1547,7 @@ fn dtsx_file_goes_through_harletty_into_ddp_atmos() {
     let out = env.deew(&["-i", "x.dts", "-f", "ddp-atmos"]);
     ok(&out);
     let text = stdout(&out);
-    assert_eq!(summary_row(&text, "harletty version"), "0.9.0");
+    assert_eq!(summary_row(&text, "harletty version"), "0.10.0");
     assert_eq!(summary_row(&text, "harletty"), "bed conform on");
     // the experimental presentation is a warning
     assert!(
@@ -1559,7 +1559,7 @@ fn dtsx_file_goes_through_harletty_into_ddp_atmos() {
     assert_eq!(info, ["--loglevel", "off", "info", "--json", "x.dts"]);
     let decode = env.harletty_run("decode").unwrap();
     assert_eq!(
-        decode[..9],
+        decode[..11],
         [
             "--log-format",
             "json",
@@ -1568,6 +1568,8 @@ fn dtsx_file_goes_through_harletty_into_ddp_atmos() {
             "decode",
             "--codec",
             "dts",
+            "--threads",
+            "0",
             "--bed-conform",
             "--output-path"
         ]

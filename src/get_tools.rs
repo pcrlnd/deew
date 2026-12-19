@@ -23,15 +23,8 @@ use ureq::ResponseExt;
 const GITHUB_API: &str = "https://api.github.com/repos";
 const FFMPEG_BUILDS_REPO: &str = "FFmpeg-Builds/FFmpeg-Builds";
 const TRUEHDD_REPO: &str = "truehdd/truehdd";
-// The fork carries Auro-3D from PCM, the universal macOS build and the crate
-// version in `--version` (PRs to harletty/harletty-bridge); switch back once
-// they are merged.
-const HARLETTY_REPO: &str = "pcrlnd/harletty-bridge";
-/// The fork's binary reports `0.9.0-pcr` for the release tag `v0.9.0`, so an
-/// upstream `0.9.0` is not the fork's build. Remove this (set it to `""`) when
-/// `HARLETTY_REPO` is upstream again.
-const HARLETTY_VERSION_SUFFIX: &str = "-pcr";
-/// The CLI archives of the harletty release (`harletty-cli-v0.9.0-linux-x86_64.zip`),
+const HARLETTY_REPO: &str = "harletty/harletty-bridge";
+/// The CLI archives of the harletty release (`harletty-cli-v0.10.0-linux-x86_64.zip`),
 /// not the `harletty-bridge-*` plugins.
 const HARLETTY_PREFIX: &str = "harletty-cli-";
 const DEE_SHIM_REPO: &str = "truehdd/dee-shim";
@@ -151,15 +144,14 @@ fn truehdd_suffix(platform: Platform) -> Option<&'static str> {
     }
 }
 
-/// Suffixes of the harletty asset (`harletty-cli-v0.9.0<suffix>`), tried in
-/// order. Only x86_64 Linux and Windows and macOS are built: universal, or
-/// (upstream) arm64 only. Empty: no build.
+/// Suffixes of the harletty asset (`harletty-cli-v0.10.0<suffix>`), tried in
+/// order. Only x86_64 Linux and Windows and macOS (universal) are built.
+/// Empty: no build.
 fn harletty_suffixes(platform: Platform) -> &'static [&'static str] {
     match (platform.os, platform.arch) {
         (Os::Linux, Arch::X86_64) => &["-linux-x86_64.zip"],
         (Os::Windows, Arch::X86_64) => &["-windows-x86_64.zip"],
-        (Os::Darwin, Arch::Aarch64) => &["-macos-universal.zip", "-macos-arm64.zip"],
-        (Os::Darwin, Arch::X86_64) => &["-macos-universal.zip"],
+        (Os::Darwin, Arch::Aarch64 | Arch::X86_64) => &["-macos-universal.zip"],
         _ => &[],
     }
 }
@@ -939,10 +931,9 @@ fn version_numbers_of(version: &str) -> Option<[u64; 3]> {
     version_numbers(version.trim().trim_start_matches(['v', 'n']))
 }
 
-/// What to do about a tool. `exact`: only `latest` itself (build metadata
-/// aside) is up to date, not the same numbers with another suffix. `depth`:
-/// how many of the numbers are compared (ffmpeg's `n9.0` builds are 9.0.x).
-fn decide(current: &Current, latest: Option<&str>, exact: bool, depth: usize) -> Action {
+/// What to do about a tool. `depth`: how many of the numbers are compared
+/// (ffmpeg's `n9.0` builds are 9.0.x).
+fn decide(current: &Current, latest: Option<&str>, depth: usize) -> Action {
     let have = match current {
         Current::Missing | Current::Elsewhere(_) => return Action::Install,
         Current::Unknown => None,
@@ -957,12 +948,9 @@ fn decide(current: &Current, latest: Option<&str>, exact: bool, depth: usize) ->
     let (Some(have_n), Some(want_n)) = (version_numbers_of(have), version_numbers_of(want)) else {
         return Action::Update;
     };
-    if exact && have.trim_start_matches('v').split('+').next() == Some(want) {
-        return Action::UpToDate;
-    }
     match have_n[..depth].cmp(&want_n[..depth]) {
         Ordering::Greater => Action::Newer,
-        Ordering::Equal if !exact => Action::UpToDate,
+        Ordering::Equal => Action::UpToDate,
         _ => Action::Update,
     }
 }
@@ -1047,9 +1035,6 @@ enum Source {
         prefix: &'static str,
         /// Asset suffixes, tried in order (empty: no build for the platform).
         suffixes: Vec<&'static str>,
-        /// What the installed program adds to the release's version; not
-        /// empty means only that exact version counts as up to date.
-        version_suffix: &'static str,
     },
     /// The ffmpeg builds of FFmpeg-Builds.
     Btbn { tag: Option<&'static str> },
@@ -1088,11 +1073,6 @@ impl Source {
                     && installed.contains("-https://www.martin")
             }
         }
-    }
-
-    /// Only the exact release version counts as up to date.
-    fn exact(&self) -> bool {
-        matches!(self, Source::Suffix { version_suffix, .. } if !version_suffix.is_empty())
     }
 
     /// There is no build for the platform: the tool is skipped, not failed.
@@ -1140,7 +1120,6 @@ fn resolve(agent: &ureq::Agent, source: &Source, platform: Platform) -> Result<R
             repo,
             prefix,
             suffixes,
-            version_suffix,
         } => {
             if suffixes.is_empty() {
                 return Err(unsupported());
@@ -1160,7 +1139,7 @@ fn resolve(agent: &ureq::Agent, source: &Source, platform: Platform) -> Result<R
                 .expect("picked asset");
             Ok(Resolved {
                 plan: plan_for_asset(&assets, asset, None)?,
-                latest: clean_version(&release.tag).map(|v| format!("{v}{version_suffix}")),
+                latest: clean_version(&release.tag),
             })
         }
         Source::Btbn { tag } => {
@@ -1271,7 +1250,6 @@ fn jobs(platform: Platform) -> Vec<Job> {
                 repo: TRUEHDD_REPO,
                 prefix: "",
                 suffixes: truehdd_suffix(platform).into_iter().collect(),
-                version_suffix: "",
             },
             rows: vec![0],
         },
@@ -1280,7 +1258,6 @@ fn jobs(platform: Platform) -> Vec<Job> {
                 repo: HARLETTY_REPO,
                 prefix: HARLETTY_PREFIX,
                 suffixes: harletty_suffixes(platform).to_vec(),
-                version_suffix: HARLETTY_VERSION_SUFFIX,
             },
             rows: vec![1],
         },
@@ -1289,7 +1266,6 @@ fn jobs(platform: Platform) -> Vec<Job> {
                 repo: DEE_SHIM_REPO,
                 prefix: "",
                 suffixes: dee_shim_suffix(platform).into_iter().collect(),
-                version_suffix: "",
             },
             rows: vec![2],
         },
@@ -1431,12 +1407,7 @@ pub fn run(exe_dir: &Path) -> ! {
                         Current::Found(v) if !job.source.same_scheme(v) => &Current::Unknown,
                         other => other,
                     };
-                    lines[i].action = decide(
-                        current,
-                        found.latest.as_deref(),
-                        job.source.exact(),
-                        job.source.depth(),
-                    );
+                    lines[i].action = decide(current, found.latest.as_deref(), job.source.depth());
                 }
                 if job.rows.iter().any(|&i| lines[i].action.todo()) {
                     for &i in &job.rows {
@@ -1554,17 +1525,11 @@ mod tests {
         // the `n9.0` FFmpeg-Builds builds are 9.0.x
         let latest = Some("9.0");
         assert_eq!(
-            decide(&found("n9.0.2-982-gabc"), latest, false, 2),
+            decide(&found("n9.0.2-982-gabc"), latest, 2),
             Action::UpToDate
         );
-        assert_eq!(
-            decide(&found("n8.1.3-5-gabc"), latest, false, 2),
-            Action::Update
-        );
-        assert_eq!(
-            decide(&found("n9.1-1-gabc"), latest, false, 2),
-            Action::Newer
-        );
+        assert_eq!(decide(&found("n8.1.3-5-gabc"), latest, 2), Action::Update);
+        assert_eq!(decide(&found("n9.1-1-gabc"), latest, 2), Action::Newer);
         let btbn = Source::Btbn {
             tag: Some("linux64"),
         };
@@ -1747,50 +1712,28 @@ mod tests {
             os: Os::Darwin,
             arch,
         };
-        // the fork: universal macOS build
-        let fork = [
-            "harletty-bridge-v0.9.0-linux-x86_64.zip",
-            "harletty-bridge-v0.9.0-macos-universal.zip",
-            "harletty-bridge-v0.9.0-windows-x86_64.zip",
-            "harletty-cli-v0.9.0-linux-x86_64.zip",
-            "harletty-cli-v0.9.0-macos-universal.zip",
-            "harletty-cli-v0.9.0-windows-x86_64.zip",
+        let release = [
+            "harletty-bridge-v0.10.0-linux-x86_64.zip",
+            "harletty-bridge-v0.10.0-macos-arm64.zip",
+            "harletty-bridge-v0.10.0-windows-x86_64.zip",
+            "harletty-cli-v0.10.0-linux-x86_64.zip",
+            "harletty-cli-v0.10.0-macos-universal.zip",
+            "harletty-cli-v0.10.0-windows-x86_64.zip",
         ];
         assert_eq!(
-            pick(&fork, LINUX),
-            Some("harletty-cli-v0.9.0-linux-x86_64.zip")
+            pick(&release, LINUX),
+            Some("harletty-cli-v0.10.0-linux-x86_64.zip")
         );
         assert_eq!(
-            pick(&fork, win),
-            Some("harletty-cli-v0.9.0-windows-x86_64.zip")
+            pick(&release, win),
+            Some("harletty-cli-v0.10.0-windows-x86_64.zip")
         );
         for arch in [Arch::Aarch64, Arch::X86_64] {
             assert_eq!(
-                pick(&fork, mac(arch)),
-                Some("harletty-cli-v0.9.0-macos-universal.zip")
+                pick(&release, mac(arch)),
+                Some("harletty-cli-v0.10.0-macos-universal.zip")
             );
         }
-        // upstream: arm64 only, Intel has no build
-        let upstream = [
-            "harletty-bridge-v0.9.0-macos-arm64.zip",
-            "harletty-cli-v0.9.0-linux-x86_64.zip",
-            "harletty-cli-v0.9.0-macos-arm64.zip",
-            "harletty-cli-v0.9.0-windows-x86_64.zip",
-        ];
-        assert_eq!(
-            pick(&upstream, mac(Arch::Aarch64)),
-            Some("harletty-cli-v0.9.0-macos-arm64.zip")
-        );
-        assert_eq!(pick(&upstream, mac(Arch::X86_64)), None);
-        // universal wins over arm64 when both exist
-        let both = [
-            "harletty-cli-v0.9.0-macos-arm64.zip",
-            "harletty-cli-v0.9.0-macos-universal.zip",
-        ];
-        assert_eq!(
-            pick(&both, mac(Arch::Aarch64)),
-            Some("harletty-cli-v0.9.0-macos-universal.zip")
-        );
         // no arm64 Linux or Windows
         for (os, arch) in [
             (Os::Linux, Arch::Aarch64),
@@ -1801,10 +1744,10 @@ mod tests {
         }
         // the plugin archives are never taken, even when they come first
         let bridges = [
-            "harletty-bridge-v0.9.0-linux-x86_64.zip",
-            "harletty-bridge-v0.9.0-macos-arm64.zip",
-            "harletty-bridge-v0.9.0-macos-universal.zip",
-            "harletty-bridge-v0.9.0-windows-x86_64.zip",
+            "harletty-bridge-v0.10.0-linux-x86_64.zip",
+            "harletty-bridge-v0.10.0-macos-arm64.zip",
+            "harletty-bridge-v0.10.0-macos-universal.zip",
+            "harletty-bridge-v0.10.0-windows-x86_64.zip",
         ];
         for platform in [LINUX, win, mac(Arch::Aarch64), mac(Arch::X86_64)] {
             assert_eq!(pick(&bridges, platform), None);

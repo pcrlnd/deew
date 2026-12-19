@@ -1,3 +1,7 @@
+# deew 5.9.3 - 2026.12.19.:
+- harletty 0.10.0 or newer is required, `-gt` downloads it from the official repo ([harletty/harletty-bridge](https://github.com/harletty/harletty-bridge)) again: it has everything my fork was used for
+- DTS:X and Auro-3D in DTS tracks are decoded on all CPU cores (harletty's `--threads 0`)
+
 # deew 5.9.2 - 2026.12.14.:
 - new config keys in `[gui_web]`: `window_size` (deew-gui's window size) and `show_advanced_options`, `-gc` adds them
 

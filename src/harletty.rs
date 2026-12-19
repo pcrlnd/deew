@@ -449,8 +449,8 @@ pub fn check_decoded(audio: Option<Audio>, length: f64, check_length: bool) -> R
 mod tests {
     use super::*;
 
-    const DTSX: &str = r#"{"schema":1,"harletty":"0.9.0","build":"x","taxonomy":4,"codec":"DTS-HD MA","channels":8,"sample_rate":48000,"spatial":{"label":"DTS:X-7.1.4+3","kind":"dtsx","objects":3,"fixed":4,"experimental":true,"presentation":"ObjectsD0"},"frames_seen":1,"seconds_seen":0.0106}"#;
-    const AURO: &str = r#"{"schema":1,"harletty":"0.9.0","build":"x","taxonomy":4,"codec":"DTS-HD MA","channels":8,"sample_rate":48000,"spatial":{"label":"Auro-3D-13.1","kind":"auro","objects":null,"fixed":null,"experimental":false},"auro":{"carrier":"7.1","original":"7.1_5H_1T"},"frames_seen":33,"seconds_seen":0.4}"#;
+    const DTSX: &str = r#"{"schema":1,"harletty":"0.10.0","build":"x","taxonomy":4,"codec":"DTS-HD MA","channels":8,"sample_rate":48000,"spatial":{"label":"DTS:X-7.1.4+3","kind":"dtsx","objects":3,"fixed":4,"experimental":true,"presentation":"ObjectsD0"},"frames_seen":1,"seconds_seen":0.0106}"#;
+    const AURO: &str = r#"{"schema":1,"harletty":"0.10.0","build":"x","taxonomy":4,"codec":"DTS-HD MA","channels":8,"sample_rate":48000,"spatial":{"label":"Auro-3D-13.1","kind":"auro","objects":null,"fixed":null,"experimental":false},"auro":{"carrier":"7.1","original":"7.1_5H_1T"},"frames_seen":33,"seconds_seen":0.4}"#;
 
     #[test]
     fn info_of_auro() {
