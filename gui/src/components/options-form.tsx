@@ -610,50 +610,44 @@ export function OptionsForm({
               disabled={waiting}
             />
           </Field>
-          {showAdvanced && (
-            <Field
-              label="DDP mode"
-              flag="--ddp-mode"
+          <Field
+            label="DDP mode"
+            flag="--ddp-mode"
+            disabled={waiting || !ddpModeApplies(value.format, bitrateInfo)}
+            help={HELP.ddpMode}
+            htmlFor={id("ddpm")}
+          >
+            <SimpleSelect
+              id={id("ddpm")}
+              value={modeValue(value.ddpMode, defaultModes.ddp)}
+              choices={modeChoices<DdpMode>(
+                DDP_MODES,
+                defaultModes.ddp,
+                SHIM_DDP_MODES
+              )}
+              onChange={(v) => patch({ ddpMode: v as DdpModeChoice })}
               disabled={waiting || !ddpModeApplies(value.format, bitrateInfo)}
-              help={HELP.ddpMode}
-              htmlFor={id("ddpm")}
-            >
-              <SimpleSelect
-                id={id("ddpm")}
-                value={modeValue(value.ddpMode, defaultModes.ddp)}
-                choices={modeChoices<DdpMode>(
-                  DDP_MODES,
-                  defaultModes.ddp,
-                  SHIM_DDP_MODES
-                )}
-                onChange={(v) => patch({ ddpMode: v as DdpModeChoice })}
-                disabled={waiting || !ddpModeApplies(value.format, bitrateInfo)}
-              />
-            </Field>
-          )}
-          {showAdvanced && (
-            <Field
-              label="DDP Atmos mode"
-              flag="--ddp-atmos-mode"
+            />
+          </Field>
+          <Field
+            label="DDP Atmos mode"
+            flag="--ddp-atmos-mode"
+            disabled={waiting || !ddpAtmosModeApplies(value.format)}
+            help={HELP.ddpAtmosMode}
+            htmlFor={id("ddpam")}
+          >
+            <SimpleSelect
+              id={id("ddpam")}
+              value={modeValue(value.ddpAtmosMode, defaultModes.ddpAtmos)}
+              choices={modeChoices<DdpAtmosMode>(
+                DDP_ATMOS_MODES,
+                defaultModes.ddpAtmos,
+                SHIM_DDP_ATMOS_MODES
+              )}
+              onChange={(v) => patch({ ddpAtmosMode: v as DdpAtmosModeChoice })}
               disabled={waiting || !ddpAtmosModeApplies(value.format)}
-              help={HELP.ddpAtmosMode}
-              htmlFor={id("ddpam")}
-            >
-              <SimpleSelect
-                id={id("ddpam")}
-                value={modeValue(value.ddpAtmosMode, defaultModes.ddpAtmos)}
-                choices={modeChoices<DdpAtmosMode>(
-                  DDP_ATMOS_MODES,
-                  defaultModes.ddpAtmos,
-                  SHIM_DDP_ATMOS_MODES
-                )}
-                onChange={(v) =>
-                  patch({ ddpAtmosMode: v as DdpAtmosModeChoice })
-                }
-                disabled={waiting || !ddpAtmosModeApplies(value.format)}
-              />
-            </Field>
-          )}
+            />
+          </Field>
           {showAdvanced && (
             <Field
               label="AC-4 IMS mode"

@@ -1,3 +1,9 @@
+# deew 5.9.4 - 2026.12.21.:
+- `--ddp-mode` and `--ddp-atmos-mode` are listed in `-h`, not only in `-fh`
+
+# deew-gui/web 1.4.3 - 2026.12.21.:
+- "DDP mode" and "DDP Atmos mode" are always shown, not only with "Show advanced options"
+
 # deew 5.9.3 - 2026.12.19.:
 - harletty 0.10.0 or newer is required, `-gt` downloads it from the official repo ([harletty/harletty-bridge](https://github.com/harletty/harletty-bridge)) again: it has everything my fork was used for
 - DTS:X and Auro-3D in DTS tracks are decoded on all CPU cores (harletty's `--threads 0`)

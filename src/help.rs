@@ -43,17 +43,17 @@ const RAW_HELP: &str = concat!(
                             [bold bright_blue]ddp-atmos[/bold bright_blue] and [bold bright_blue]thd-atmos[/bold bright_blue] use truehdd and dee_shim, ac4-atmos and ac4-ims (from Atmos) use truehdd
                             ddp-atmos, thd-atmos, ac4-atmos and ac4-ims also take DTS:X and Auro-3D sources, decoded with harletty
                             Auro-3D is read from 24-bit DTS-HD MA, and from 24-bit FLAC, PCM and TrueHD
-~  [green]--ddp-mode[/green] [bold color(231)]MODE[/bold color(231)]           [underline magenta]options:[/underline magenta] [bold bright_blue]standard[/bold bright_blue] / [bold color(231)]bluray[/bold color(231)]
-~                            [underline magenta]default:[/underline magenta] run [green]-c[/green]/[green]--config[/green]
-~                            profile of 7.1 DDP, 5.1 and below are not affected
-~                            [bold bright_blue]standard[/bold bright_blue]: E-AC-3 only, 384-1792 kbps
-~                            [bold color(231)]bluray[/bold color(231)]: AC-3 core + E-AC-3, 768-1664 kbps
-~  [green]--ddp-atmos-mode[/green] [bold color(231)]MODE[/bold color(231)]     [underline magenta]options:[/underline magenta] [bold bright_blue]streaming[/bold bright_blue] / [bold bright_blue]standard[/bold bright_blue] / [bold bright_blue]bluray[/bold bright_blue]
-~                            [underline magenta]default:[/underline magenta] run [green]-c[/green]/[green]--config[/green]
-~                            profile of [bold bright_blue]ddp-atmos[/bold bright_blue]
-~                            [bold bright_blue]streaming[/bold bright_blue]: 5.1 with Atmos, 384-1024 kbps
-~                            [bold bright_blue]standard[/bold bright_blue]: 7.1 with Atmos, E-AC-3 only, 768-2048 kbps
-~                            [bold bright_blue]bluray[/bold bright_blue]: 7.1 with Atmos, AC-3 core + E-AC-3, 1152-1664 kbps
+  [green]--ddp-mode[/green] [bold color(231)]MODE[/bold color(231)]           [underline magenta]options:[/underline magenta] [bold bright_blue]standard[/bold bright_blue] / [bold color(231)]bluray[/bold color(231)]
+                            [underline magenta]default:[/underline magenta] run [green]-c[/green]/[green]--config[/green]
+                            profile of 7.1 DDP, 5.1 and below are not affected
+                            [bold bright_blue]standard[/bold bright_blue]: E-AC-3 only, 384-1792 kbps
+                            [bold color(231)]bluray[/bold color(231)]: AC-3 core + E-AC-3, 768-1664 kbps
+  [green]--ddp-atmos-mode[/green] [bold color(231)]MODE[/bold color(231)]     [underline magenta]options:[/underline magenta] [bold bright_blue]streaming[/bold bright_blue] / [bold bright_blue]standard[/bold bright_blue] / [bold bright_blue]bluray[/bold bright_blue]
+                            [underline magenta]default:[/underline magenta] run [green]-c[/green]/[green]--config[/green]
+                            profile of [bold bright_blue]ddp-atmos[/bold bright_blue]
+                            [bold bright_blue]streaming[/bold bright_blue]: 5.1 with Atmos, 384-1024 kbps
+                            [bold bright_blue]standard[/bold bright_blue]: 7.1 with Atmos, E-AC-3 only, 768-2048 kbps
+                            [bold bright_blue]bluray[/bold bright_blue]: 7.1 with Atmos, AC-3 core + E-AC-3, 1152-1664 kbps
 ~  [green]--ac4-ims-mode[/green] [bold color(231)]MODE[/bold color(231)]       [underline magenta]options:[/underline magenta] [bold color(231)]general[/bold color(231)] / [bold color(231)]music[/bold color(231)]
 ~                            [underline magenta]default:[/underline magenta] run [green]-c[/green]/[green]--config[/green]
 ~                            profile of [bold color(231)]ac4-ims[/bold color(231)] (stereo for headphones and TV speakers, from 5.1 or Atmos)
