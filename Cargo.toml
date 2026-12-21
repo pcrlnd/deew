@@ -1,6 +1,6 @@
 [package]
 name = "deew"
-version = "5.9.4"
+version = "5.10.0"
 edition = "2024"
 description = "Dolby Encoding Engine Wrapper"
 license = "MIT"
@@ -63,9 +63,11 @@ pkg-url = "{ repo }/releases/download/{ version }/deew.exe"
 pkg-fmt = "bin"
 
 [package.metadata.binstall.overrides.aarch64-apple-darwin]
-pkg-url = "{ repo }/releases/download/{ version }/deew-macos"
-pkg-fmt = "bin"
+pkg-url = "{ repo }/releases/download/{ version }/deew-macos.zip"
+pkg-fmt = "zip"
+bin-dir = "{ bin }{ binary-ext }"
 
 [package.metadata.binstall.overrides.x86_64-apple-darwin]
-pkg-url = "{ repo }/releases/download/{ version }/deew-macos"
-pkg-fmt = "bin"
+pkg-url = "{ repo }/releases/download/{ version }/deew-macos.zip"
+pkg-fmt = "zip"
+bin-dir = "{ bin }{ binary-ext }"

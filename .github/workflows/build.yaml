@@ -243,11 +243,20 @@ jobs:
 
       - name: Create universal binary
         run: |
-          mkdir out
-          lipo -create -output out/deew-macos \
+          mkdir out stage
+          lipo -create -output stage/deew \
             target/aarch64-apple-darwin/release/deew \
             target/x86_64-apple-darwin/release/deew
-          lipo -info out/deew-macos
+          lipo -info stage/deew
+          chmod 755 stage/deew
+          (cd stage && zip -X ../out/deew-macos.zip deew)
+          # legacy bare asset for the updaters of deew 5.9.4 / GUI 1.4.3 and older;
+          # drop it in a later release
+          cp stage/deew out/deew-macos
+          list=$(unzip -Z1 out/deew-macos.zip)
+          [ "$list" = deew ] || { echo "::error::deew-macos.zip must contain only deew, got: $list"; exit 1; }
+          unzip -Z out/deew-macos.zip | grep -q '^-rwxr-xr-x.* deew$' \
+            || { echo "::error::deew is not -rwxr-xr-x in deew-macos.zip"; exit 1; }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -431,7 +440,7 @@ jobs:
 
       # The app is named deew-gui.app through the productName override. The CLI is NOT
       # bundled: the override empties bundle.externalBin (a --config JSON merge patch
-      # replaces arrays), the GUI uses the deew-macos kept next to the .app. (The
+      # replaces arrays), the GUI uses the deew kept next to the .app. (The
       # beforeBuildCommand still builds the sidecar; it is just not bundled.)
       # signingIdentity "-" is ad-hoc signing (no secrets needed; arm64 binaries must
       # be signed to run at all), no notarization. bundle.macOS.files copies the compiled
@@ -450,17 +459,26 @@ jobs:
 
       - name: Collect binaries
         run: |
-          mkdir out
+          mkdir out stage
           ditto -c -k --keepParent \
             gui/target/universal-apple-darwin/release/bundle/macos/deew-gui.app \
             out/deew-gui-macos.zip
-          lipo -create -output out/deew-web-macos \
+          lipo -create -output stage/deew-web \
             gui/target/aarch64-apple-darwin/release/deew-web \
             gui/target/x86_64-apple-darwin/release/deew-web
-          lipo -info out/deew-web-macos
+          lipo -info stage/deew-web
+          chmod 755 stage/deew-web
+          (cd stage && zip -X ../out/deew-web-macos.zip deew-web)
+          # legacy bare asset for the updaters of deew 5.9.4 / GUI 1.4.3 and older;
+          # drop it in a later release
+          cp stage/deew-web out/deew-web-macos
 
       - name: Check the app zip
         run: |
+          list=$(unzip -Z1 out/deew-web-macos.zip)
+          [ "$list" = deew-web ] || { echo "::error::deew-web-macos.zip must contain only deew-web, got: $list"; exit 1; }
+          unzip -Z out/deew-web-macos.zip | grep -q '^-rwxr-xr-x.* deew-web$' \
+            || { echo "::error::deew-web is not -rwxr-xr-x in deew-web-macos.zip"; exit 1; }
           unzip -l out/deew-gui-macos.zip
           list=$(unzip -Z1 out/deew-gui-macos.zip)
           for f in deew-gui.app/Contents/MacOS/deew-gui deew-gui.app/Contents/Info.plist deew-gui.app/Contents/Resources/Assets.car; do
@@ -651,15 +669,15 @@ jobs:
 
           # Built components only need their macOS files when macOS was not built.
           if [ "$CLI" != "true" ]; then
-            copy_set "deew deew.exe" "deew-macos" cli
+            copy_set "deew deew.exe" "deew-macos.zip deew-macos" cli
           elif [ "$MACOS" != "true" ]; then
-            copy_set "" "deew-macos"
+            copy_set "" "deew-macos.zip deew-macos"
           fi
 
           if [ "$GUI_WEB" != "true" ]; then
-            copy_set "deew-gui deew-web deew-gui.exe deew-web.exe" "deew-gui-macos.zip deew-web-macos" gui
+            copy_set "deew-gui deew-web deew-gui.exe deew-web.exe" "deew-gui-macos.zip deew-web-macos.zip deew-web-macos" gui
           elif [ "$MACOS" != "true" ]; then
-            copy_set "" "deew-gui-macos.zip deew-web-macos"
+            copy_set "" "deew-gui-macos.zip deew-web-macos.zip deew-web-macos"
           fi
 
           exit "$fail"

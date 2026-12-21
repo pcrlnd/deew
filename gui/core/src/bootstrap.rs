@@ -16,19 +16,30 @@ const USER_AGENT: &str = "deew-gui";
 /// Marker error of a download stopped by the user.
 pub const CANCELLED: &str = "stopped";
 
-/// The release asset (which is also the installed file name) for a platform
-/// (`std::env::consts` values).
-pub fn asset_for(os: &str, arch: &str) -> Result<&'static str, String> {
-    match (os, arch) {
-        ("linux", "x86_64") => Ok("deew"),
-        ("windows", "x86_64") => Ok("deew.exe"),
-        ("macos", "x86_64" | "aarch64") => Ok("deew-macos"),
-        _ => Err("no deew build for this platform".into()),
-    }
+/// A release asset and how it is installed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Asset {
+    /// Name of the release asset.
+    pub name: &'static str,
+    /// File name of the installed CLI.
+    pub file: &'static str,
+    /// The asset is a zip holding the CLI as its single `file` entry.
+    pub zipped: bool,
+}
+
+/// The release asset for a platform (`std::env::consts` values).
+pub fn asset_for(os: &str, arch: &str) -> Result<Asset, String> {
+    let (name, file, zipped) = match (os, arch) {
+        ("linux", "x86_64") => ("deew", "deew", false),
+        ("windows", "x86_64") => ("deew.exe", "deew.exe", false),
+        ("macos", "x86_64" | "aarch64") => ("deew-macos.zip", "deew", true),
+        _ => return Err("no deew build for this platform".into()),
+    };
+    Ok(Asset { name, file, zipped })
 }
 
 /// The asset for the platform this program runs on.
-pub fn current_asset() -> Result<&'static str, String> {
+pub fn current_asset() -> Result<Asset, String> {
     asset_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
@@ -193,31 +204,41 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// Downloads `asset` of the latest release into `dir` (created when
-/// missing), verifies it and installs it as `dir/asset`. Progress lines go to
-/// `say` (terminal text, `\r\n` line ends). `cancel` stops the download
-/// (error [`CANCELLED`]); no `.new` file is left behind on any failure.
+/// missing), verifies it and installs it as `dir/<asset.file>` (a zipped
+/// asset is unpacked first). Progress lines go to `say` (terminal text,
+/// `\r\n` line ends). `cancel` stops the download (error [`CANCELLED`]); no
+/// `.part` or `.new` file is left behind on any failure.
 pub fn install_cli(
     fetch: &dyn Fetch,
     dir: &Path,
-    asset: &str,
+    asset: Asset,
     cancel: &AtomicBool,
     say: &mut dyn FnMut(&str),
 ) -> Result<PathBuf, String> {
     if cancel.load(Ordering::SeqCst) {
         return Err(CANCELLED.into());
     }
-    let release = parse_release(&fetch.latest_release()?, asset)?;
+    let release = parse_release(&fetch.latest_release()?, asset.name)?;
     say(&format!(
-        "deew CLI not found, downloading {asset} {} from GitHub\u{2026}\r\n",
-        release.version
+        "deew CLI not found, downloading {} {} from GitHub\u{2026}\r\n",
+        asset.name, release.version
     ));
     std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
-    let target = dir.join(asset);
-    let part = dir.join(format!("{asset}.new"));
-    let result = download_and_verify(fetch, &release, &part, cancel, say)
-        .and_then(|()| install_file(&part, &target));
+    let target = dir.join(asset.file);
+    let new = dir.join(format!("{}.new", asset.file));
+    let result = if asset.zipped {
+        let zip = dir.join(format!("{}.part", asset.name));
+        let result = download_and_verify(fetch, &release, &zip, cancel, say)
+            .and_then(|()| extract_entry(&zip, asset.file, &new))
+            .and_then(|()| install_file(&new, &target));
+        let _ = std::fs::remove_file(&zip);
+        result
+    } else {
+        download_and_verify(fetch, &release, &new, cancel, say)
+            .and_then(|()| install_file(&new, &target))
+    };
     if result.is_err() {
-        let _ = std::fs::remove_file(&part);
+        let _ = std::fs::remove_file(&new);
     }
     result?;
     say(&format!(
@@ -225,6 +246,25 @@ pub fn install_cli(
         target.display()
     ));
     Ok(target)
+}
+
+/// Writes the regular-file entry `name` of the zip `zip` to `out`.
+fn extract_entry(zip: &Path, name: &str, out: &Path) -> Result<(), String> {
+    let file =
+        std::fs::File::open(zip).map_err(|e| format!("cannot open {}: {e}", zip.display()))?;
+    let mut archive = zip::ZipArchive::new(std::io::BufReader::new(file))
+        .map_err(|e| format!("cannot read the downloaded zip: {e}"))?;
+    let mut entry = archive
+        .by_name(name)
+        .map_err(|_| format!("the downloaded zip has no {name}"))?;
+    if !entry.is_file() {
+        return Err(format!("the downloaded zip has no {name}"));
+    }
+    let mut dest =
+        std::fs::File::create(out).map_err(|e| format!("cannot create {}: {e}", out.display()))?;
+    std::io::copy(&mut entry, &mut dest)
+        .and_then(|_| dest.flush())
+        .map_err(|e| format!("cannot unpack {name}: {e}"))
 }
 
 fn download_and_verify(
@@ -288,6 +328,11 @@ fn install_file(part: &Path, target: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    const LINUX: Asset = Asset {
+        name: "deew",
+        file: "deew",
+        zipped: false,
+    };
     const HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     fn release_json(digest: Option<&str>) -> String {
@@ -357,7 +402,7 @@ mod tests {
             fail_after: None,
         };
         let mut text = String::new();
-        let path = install_cli(&fake, &dir, "deew", &AtomicBool::new(false), &mut |s| {
+        let path = install_cli(&fake, &dir, LINUX, &AtomicBool::new(false), &mut |s| {
             text.push_str(s)
         })
         .unwrap();
@@ -390,7 +435,7 @@ mod tests {
         let err = install_cli(
             &fake,
             tmp.path(),
-            "deew",
+            LINUX,
             &AtomicBool::new(false),
             &mut |_| {},
         )
@@ -411,7 +456,7 @@ mod tests {
         let err = install_cli(
             &fake,
             tmp.path(),
-            "deew",
+            LINUX,
             &AtomicBool::new(false),
             &mut |_| {},
         )
@@ -426,7 +471,7 @@ mod tests {
         };
         let cancel = AtomicBool::new(false);
         let mut calls = 0;
-        let err = install_cli(&fake, tmp.path(), "deew", &cancel, &mut |_| {
+        let err = install_cli(&fake, tmp.path(), LINUX, &cancel, &mut |_| {
             calls += 1;
             cancel.store(true, Ordering::SeqCst);
         })
@@ -434,6 +479,49 @@ mod tests {
         assert_eq!(err, CANCELLED);
         assert!(calls >= 1);
         assert!(leftovers(tmp.path()).is_empty());
+    }
+
+    #[test]
+    fn installs_a_zipped_asset() {
+        use zip::write::SimpleFileOptions;
+        let mut buf = std::io::Cursor::new(Vec::new());
+        let mut zw = zip::ZipWriter::new(&mut buf);
+        zw.start_file("other", SimpleFileOptions::default())
+            .unwrap();
+        zw.write_all(b"x").unwrap();
+        zw.start_file("deew", SimpleFileOptions::default()).unwrap();
+        zw.write_all(b"binary").unwrap();
+        zw.finish().unwrap();
+        let body = buf.into_inner();
+        let fake = Fake {
+            digest: sha(&body),
+            body,
+            fail_after: None,
+        };
+        let asset = Asset {
+            name: "deew",
+            file: "deew",
+            zipped: true,
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let path = install_cli(
+            &fake,
+            tmp.path(),
+            asset,
+            &AtomicBool::new(false),
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"binary");
+        assert_eq!(leftovers(tmp.path()), ["deew"]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o111,
+                0o111
+            );
+        }
     }
 
     /// Real GitHub, real download: `cargo test -p deew-gui-core -- --ignored`.

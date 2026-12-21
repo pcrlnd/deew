@@ -1,3 +1,11 @@
+# deew 5.10.0 - 2026.12.21.:
+- macOS: the release has `deew-macos.zip` and `deew-web-macos.zip`, with `deew` and `deew-web` inside (no `-macos` suffix, already executable). The bare `deew-macos` and `deew-web-macos` stay in the release for a few versions so older deew can still update
+- macOS: `-u` renames `deew-macos` / `deew-web-macos` to `deew` / `deew-web` and leaves a link under the old name, so existing links and scripts keep working
+- the install script installs `deew` and `deew-web` on macOS
+
+# deew-gui/web 1.5.0 - 2026.12.21.:
+- macOS: when no CLI is found, "Update and install all" downloads `deew-macos.zip` and installs `deew`
+
 # deew 5.9.4 - 2026.12.21.:
 - `--ddp-mode` and `--ddp-atmos-mode` are listed in `-h`, not only in `-fh`
 

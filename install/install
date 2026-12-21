@@ -127,8 +127,8 @@ case "$OS" in
         ;;
     Darwin)
         PLATFORM=macos
-        CLI_ASSET=deew-macos; GUI_ASSET=deew-gui-macos.zip; WEB_ASSET=deew-web-macos
-        CLI_CMD=deew-macos; WEB_CMD=deew-web-macos
+        CLI_ASSET=deew-macos.zip; GUI_ASSET=deew-gui-macos.zip; WEB_ASSET=deew-web-macos.zip
+        CLI_CMD=deew; WEB_CMD=deew-web
         DIR="$HOME/Library/Application Support/deew"
         ;;
     *) die "unsupported system '$OS' (this script supports Linux and macOS; on Windows use install.ps1)" ;;
@@ -212,9 +212,9 @@ else
     say "No terminal for questions: installing the ${C_BC}CLI$C_0 only."
 fi
 
-# macOS GUI needs ditto
-if [ "$PLATFORM" = macos ] && [ "$WANT_GUI" = 1 ]; then
-    command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the ${E_BM}GUI${E_0} app)"
+# macOS needs ditto to unpack the zips
+if [ "$PLATFORM" = macos ]; then
+    command -v ditto >/dev/null 2>&1 || die "ditto not found (needed to unpack the downloads)"
 fi
 
 # ---- release info ----------------------------------------------------------
@@ -272,6 +272,15 @@ download() {
 
 # ---- download everything first, install after ------------------------------
 
+# macOS: a release without the zips (older than 5.10.0) has the bare binaries
+# deew-macos / deew-web-macos instead; they are installed as deew / deew-web
+CLI_BARE=0
+WEB_BARE=0
+if [ "$PLATFORM" = macos ]; then
+    if [ -z "$(asset_info "$CLI_ASSET")" ]; then CLI_ASSET=deew-macos; CLI_BARE=1; fi
+    if [ -z "$(asset_info "$WEB_ASSET")" ]; then WEB_ASSET=deew-web-macos; WEB_BARE=1; fi
+fi
+
 download "$CLI_ASSET"
 [ "$WANT_WEB" = 0 ] || download "$WEB_ASSET"
 [ "$WANT_GUI" = 0 ] || download "$GUI_ASSET"
@@ -280,18 +289,48 @@ download "$CLI_ASSET"
 
 mkdir -p "$DIR" || die "cannot create $DIR"
 
-# put_bin NAME: copy $TMP/NAME into $DIR, replacing atomically (works while running)
-put_bin() {
-    cp "$TMP/$1" "$DIR/$1.new" || die "cannot write to $DIR"
-    chmod +x "$DIR/$1.new"
-    mv -f "$DIR/$1.new" "$DIR/$1"
+# put_file SRC NAME: copy SRC into $DIR as NAME, replacing atomically (works while running)
+put_file() {
+    cp "$1" "$DIR/$2.new" || die "cannot write to $DIR"
+    chmod +x "$DIR/$2.new"
+    mv -f "$DIR/$2.new" "$DIR/$2"
 }
 
-put_bin "$CLI_ASSET"
-INSTALLED="$CLI_ASSET"
-if [ "$WANT_WEB" = 1 ]; then
-    put_bin "$WEB_ASSET"
-    INSTALLED="$INSTALLED, $WEB_ASSET"
+# put_bin NAME: copy $TMP/NAME into $DIR
+put_bin() {
+    put_file "$TMP/$1" "$1"
+}
+
+# macos_bin ASSET BARE NAME: install NAME from the zip ASSET (or from the bare
+# binary ASSET when BARE is 1); an old regular file NAME-macos becomes a link
+macos_bin() {
+    if [ "$2" = 1 ]; then
+        put_file "$TMP/$1" "$3"
+    else
+        mkdir -p "$TMP/x-$3"
+        ditto -x -k "$TMP/$1" "$TMP/x-$3" || die "could not unpack $1"
+        [ -f "$TMP/x-$3/$3" ] || die "no $3 found inside $1"
+        put_file "$TMP/x-$3/$3" "$3"
+    fi
+    if [ -f "$DIR/$3-macos" ] && [ ! -L "$DIR/$3-macos" ]; then
+        ln -sf "$3" "$DIR/$3-macos" || true
+    fi
+}
+
+if [ "$PLATFORM" = macos ]; then
+    macos_bin "$CLI_ASSET" "$CLI_BARE" "$CLI_CMD"
+    INSTALLED="$CLI_CMD"
+    if [ "$WANT_WEB" = 1 ]; then
+        macos_bin "$WEB_ASSET" "$WEB_BARE" "$WEB_CMD"
+        INSTALLED="$INSTALLED, $WEB_CMD"
+    fi
+else
+    put_bin "$CLI_ASSET"
+    INSTALLED="$CLI_ASSET"
+    if [ "$WANT_WEB" = 1 ]; then
+        put_bin "$WEB_ASSET"
+        INSTALLED="$INSTALLED, $WEB_ASSET"
+    fi
 fi
 
 GUI_IN_DIR=0

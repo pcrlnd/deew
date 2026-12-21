@@ -49,7 +49,8 @@ struct Names {
     deew: &'static str,
     gui: &'static str,
     web: &'static str,
-    /// The GUI is a zipped `deew-gui.app` (macOS).
+    /// macOS: the GUI is a zipped `deew-gui.app`, deew and deew-web are
+    /// zipped bare binaries named `deew` and `deew-web` inside.
     app: bool,
 }
 
@@ -68,9 +69,9 @@ fn platform_names(platform: Platform) -> Option<Names> {
             app: false,
         }),
         (Os::Darwin, Arch::X86_64 | Arch::Aarch64) => Some(Names {
-            deew: "deew-macos",
+            deew: "deew-macos.zip",
             gui: "deew-gui-macos.zip",
-            web: "deew-web-macos",
+            web: "deew-web-macos.zip",
             app: true,
         }),
         _ => None,
@@ -87,14 +88,20 @@ impl Names {
         }
     }
 
-    /// The name in the executable folder. New installs use the asset names,
-    /// except the macOS GUI, the app extracted from the zip.
+    /// The name in the executable folder: the asset name, except on macOS
+    /// where the assets are zips (the app or the binary extracted from it).
     fn local(&self, comp: Comp) -> &'static str {
-        if comp == Comp::Gui && self.app {
-            "deew-gui.app"
-        } else {
-            self.asset(comp)
+        match (self.app, comp) {
+            (true, Comp::Deew) => "deew",
+            (true, Comp::Gui) => "deew-gui.app",
+            (true, Comp::Web) => "deew-web",
+            _ => self.asset(comp),
         }
+    }
+
+    /// The asset is a zip holding a single bare binary (macOS deew, deew-web).
+    fn zipped(&self, comp: Comp) -> bool {
+        self.app && comp != Comp::Gui
     }
 }
 
@@ -253,6 +260,13 @@ fn local_state(names: &Names, comp: Comp, dir: &Path) -> Local {
         }
         return Local::Missing;
     }
+    if comp == Comp::Web && names.zipped(comp) && !local.is_file() {
+        // the bare `deew-web-macos` of the old releases
+        let legacy = dir.join("deew-web-macos");
+        if legacy.is_file() {
+            return Local::Binary(binary_marker_version(&legacy, comp));
+        }
+    }
     if local.is_file() {
         Local::Binary(match comp {
             Comp::Deew => None,
@@ -286,14 +300,18 @@ fn installed_apps_in(
     [Comp::Gui, Comp::Web].map(|comp| {
         let folder = if comp == Comp::Gui { &dir } else { exe_dir };
         let path = |name: &str| Some(folder.join(name).to_string_lossy().into_owned());
+        // a legacy `deew-web-macos` stands in for the missing `deew-web`
+        let file =
+            if comp == Comp::Web && names.zipped(comp) && !folder.join(names.local(comp)).is_file()
+            {
+                "deew-web-macos"
+            } else {
+                names.local(comp)
+            };
         match local_state(&names, comp, folder) {
             Local::Missing => (Version::NotFound, None),
-            Local::Binary(Some(v)) | Local::App(Some(v)) => {
-                (Version::Found(v), path(names.local(comp)))
-            }
-            Local::Binary(None) | Local::App(None) => {
-                (Version::CouldntParse, path(names.local(comp)))
-            }
+            Local::Binary(Some(v)) | Local::App(Some(v)) => (Version::Found(v), path(file)),
+            Local::Binary(None) | Local::App(None) => (Version::CouldntParse, path(file)),
             Local::OldBare => (Version::CouldntParse, path("deew-gui-macos")),
         }
     })
@@ -652,7 +670,9 @@ fn make_plan(cx: &Context) -> Vec<Item> {
             };
             // a bare binary without a marker (older builds) that is byte for
             // byte the release asset is the release's version
+            // (not for a zipped asset: the file is not the asset)
             let by_asset = match (&local, comp, &asset) {
+                _ if cx.names.zipped(comp) => None,
                 (Local::Binary(None), Comp::Gui | Comp::Web, Some(a)) => asset_digest(a)
                     .filter(|d| sha256_file(&local_path).ok().as_ref() == Some(d))
                     .and_then(|_| cx.versions.of(comp).map(str::to_string)),
@@ -712,6 +732,7 @@ fn make_plan(cx: &Context) -> Vec<Item> {
                     // an app of unknown version is outdated; a bare file is
                     // judged by its digest
                     None if matches!(local, Local::App(_)) => Action::Update,
+                    None if cx.names.zipped(comp) => Action::Update,
                     None => by_digest(),
                 },
             };
@@ -854,6 +875,28 @@ fn extract_app(zip_path: &Path, dest: &Path, progress: &dyn Fn(u64, u64)) -> Res
     Ok(())
 }
 
+/// Unpack the regular file `name` of a zip to `out`.
+fn extract_binary(zip_path: &Path, name: &str, out: &Path) -> Result<(), String> {
+    let file = File::open(zip_path).map_err(|e| e.to_string())?;
+    let mut archive = zip::ZipArchive::new(io::BufReader::new(file))
+        .map_err(|e| format!("cannot read the archive: {e}"))?;
+    for i in 0..archive.len() {
+        check_interrupt()?;
+        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+        if entry.is_dir()
+            || entry.is_symlink()
+            || entry.enclosed_name() != Some(PathBuf::from(name))
+        {
+            continue;
+        }
+        let fail = |e: io::Error| format!("cannot write {}: {e}", out.display());
+        let mut file = File::create(out).map_err(fail)?;
+        io::copy(&mut entry, &mut file).map_err(fail)?;
+        return Ok(());
+    }
+    Err(format!("{name} is missing from the archive"))
+}
+
 /// Download the asset of `item` next to its destination and verify it.
 fn stage(
     agent: &ureq::Agent,
@@ -873,6 +916,16 @@ fn stage(
     };
     let progress = |done: u64, total: Option<u64>| row.progress(Status::Downloading, done, total);
     let dest = dir.join(names.local(item.comp));
+    if names.zipped(item.comp) {
+        let zip = TempFile::new(dir, item.comp.name(), "zip");
+        fetch_archive(agent, &plan, &zip.path, &progress)?;
+        row.set(Status::Unpacking, Some(DOWNLOAD_SHARE));
+        let new = TempFile::at(with_suffix(&dest, ".new"));
+        extract_binary(&zip.path, names.local(item.comp), &new.path)?;
+        make_executable(&new.path)
+            .map_err(|e| format!("cannot write {}: {e}", new.path.display()))?;
+        return Ok(Staged::Bare { new, dest });
+    }
     if item.comp == Comp::Gui && names.app {
         let zip = TempFile::new(dir, "deew-gui", "zip");
         fetch_archive(agent, &plan, &zip.path, &progress)?;
@@ -940,6 +993,36 @@ fn install(staged: &Staged) -> Result<(), String> {
 }
 
 // --- the command ---
+
+/// The macOS binaries of the old releases were `deew-macos` and
+/// `deew-web-macos`: rename them to `deew` and `deew-web` and leave the old
+/// name as a symlink. Returns true when `deew-macos` was renamed.
+#[cfg(unix)]
+fn migrate_macos_names(dir: &Path) -> bool {
+    let mut deew_renamed = false;
+    for (old, new) in [("deew-macos", "deew"), ("deew-web-macos", "deew-web")] {
+        let (old_path, new_path) = (dir.join(old), dir.join(new));
+        let is_file = std::fs::symlink_metadata(&old_path).is_ok_and(|m| m.file_type().is_file());
+        if !is_file || std::fs::symlink_metadata(&new_path).is_ok() {
+            continue;
+        }
+        let result = std::fs::rename(&old_path, &new_path).and_then(|()| {
+            make_symlink(new, &old_path)?;
+            Ok(())
+        });
+        match result {
+            Ok(()) => {
+                rprintln!("Renamed {old} to {new} ({old} now links to it)");
+                deew_renamed |= old == "deew-macos";
+            }
+            Err(e) => rprintln!(
+                "[bold yellow]Warning:[/bold yellow] cannot rename {old} to {new}: {}",
+                escape(&e.to_string())
+            ),
+        }
+    }
+    deew_renamed
+}
 
 /// Fail unless files can be created in `dir`.
 fn check_writable(dir: &Path) -> Result<(), String> {
@@ -1021,7 +1104,15 @@ pub fn run(exe_dir: &Path, all: bool, no_prompt: bool) -> ! {
     if let Err(e) = check_writable(exe_dir) {
         fail(&e);
     }
-    let exe = std::env::current_exe().unwrap_or_else(|e| fail(&format!("cannot find deew: {e}")));
+    let mut exe =
+        std::env::current_exe().unwrap_or_else(|e| fail(&format!("cannot find deew: {e}")));
+    #[cfg(unix)]
+    if cfg!(target_os = "macos")
+        && migrate_macos_names(exe_dir)
+        && exe == exe_dir.join("deew-macos")
+    {
+        exe = exe_dir.join("deew");
+    }
     let app_dirs = AppDirs::current();
     let gui_dir = gui_dir(&names, exe_dir, &app_dirs, &|d| check_writable(d).is_ok());
     let agent = agent();
@@ -1283,5 +1374,16 @@ mod tests {
         assert!(!dir.path().join("deew.exe.old").exists());
     }
 
-    // --- extraction ---
+    #[test]
+    #[cfg(unix)]
+    fn macos_names_are_migrated() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("deew-macos"), "bin").unwrap();
+        assert!(migrate_macos_names(dir.path()));
+        assert_eq!(read(&dir.path().join("deew")), "bin");
+        let link = dir.path().join("deew-macos");
+        assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("deew"));
+        assert!(!migrate_macos_names(dir.path()));
+    }
 }

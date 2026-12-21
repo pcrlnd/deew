@@ -17,7 +17,7 @@ RETRY_WAIT = 10  # seconds
 ROWS = [
     ("🪟", "Win", ["deew.exe", "deew-gui.exe", "deew-web.exe"]),
     ("🐧", "Linux", ["deew", "deew-gui", "deew-web"]),
-    ("🍎", "macOS", ["deew-macos", "deew-gui-macos.zip", "deew-web-macos"]),
+    ("🍎", "macOS", ["deew-macos.zip", "deew-gui-macos.zip", "deew-web-macos.zip"]),
 ]
 
 
@@ -93,10 +93,6 @@ def title_text(args, esc=lambda t: t, wrap=lambda t: t):
     return " and ".join(wrap(esc(t)) for t in labels(args))
 
 
-def verb(args):
-    return "are" if len(built_components(args)) > 1 else "is"
-
-
 def built_platforms(args):
     return "🐧 🪟" + (" 🍎" if args.macos else "")
 
@@ -148,10 +144,6 @@ def read_assets(value):
     except OSError:
         names = value.split(",")
     return {n.strip() for n in names if n.strip()}
-
-
-def build_time(args):
-    return f"🔨 Build time: {duration(args.started_at)}"
 
 
 def start_text(args):
@@ -236,17 +228,13 @@ def release_notes(args):
 
 
 def done_markdown(args):
-    base = f"https://github.com/{args.repo}/releases"
-    assets = read_assets(args.assets)
-    out = (
-        f"✅ **[{md_escape(title_text(args))}]({base}/tag/{args.version})**"
-        f" {verb(args)} out!\n\n" + (f"{build_time(args)}\n\n" if args.started_at else "")
-    )
-    table = binaries_table(args, assets)
-    if table:
-        out += table + "\n"
-    out += install_table(False)
-    return out.rstrip("\n")
+    link = f"https://github.com/{args.repo}/releases/tag/{args.version}"
+    parts = (["CLI"] if args.cli else []) + (["GUI", "Web"] if args.gui_web else [])
+    lines = [f"✅ **[{md_escape('deew ' + args.version)}]({link})** is out! ({', '.join(parts)})"]
+    if args.started_at:
+        lines.append(f"🔨 Build time: **{duration(args.started_at)}**")
+    lines.append("**Update:** `deew -u` / Utilities → Update")
+    return "\\\n".join(lines)
 
 
 def post_once(token, method, body, content_type):

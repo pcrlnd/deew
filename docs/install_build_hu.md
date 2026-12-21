@@ -23,9 +23,9 @@ A `config.toml` és az alapértelmezett `temp` mappa is a deew futtatható fájl
 <details>
 <summary><b>macOS: a deew-gui.app az Applications mappában</b></summary>
 
-Ha a `deew-gui.app` az `/Applications` (vagy a `~/Applications`) mappában van, a deew mappa az app melletti mappa helyett a `~/Library/Application Support/deew/`: itt van a `deew-macos`, a `config.toml`, a `dee/` (a DEE eszközök, kézzel told ide), az ffmpeg, az ffprobe, a truehdd, a dee_shim és a `temp/`. Az eszközöket először itt keresi, aztán a PATH-ban, aztán a `/opt/homebrew/bin` és a `/usr/local/bin` mappában.
-- A Utilities → Update and install all letölti ide a `deew-macos`-t, ha hiányzik; a `deew -gt` (Utilities → Download tools) ide tölti le az eszközöket; az ebből a CLI-ből indított `-u` az `/Applications/deew-gui.app`-ot is frissíti.
-- A CLI terminálból így használható: `~/Library/Application Support/deew/deew-macos`, vagy linkeld: `ln -s ~/Library/Application\ Support/deew/deew-macos /usr/local/bin/deew`.
+Ha a `deew-gui.app` az `/Applications` (vagy a `~/Applications`) mappában van, a deew mappa az app melletti mappa helyett a `~/Library/Application Support/deew/`: itt van a `deew`, a `config.toml`, a `dee/` (a DEE eszközök, kézzel told ide), az ffmpeg, az ffprobe, a truehdd, a dee_shim és a `temp/`. Az eszközöket először itt keresi, aztán a PATH-ban, aztán a `/opt/homebrew/bin` és a `/usr/local/bin` mappában.
+- A Utilities → Update and install all letölti ide a `deew`-et, ha hiányzik; a `deew -gt` (Utilities → Download tools) ide tölti le az eszközöket; az ebből a CLI-ből indított `-u` az `/Applications/deew-gui.app`-ot is frissíti.
+- A CLI terminálból így használható: `~/Library/Application Support/deew/deew`, vagy linkeld: `ln -s ~/Library/Application\ Support/deew/deew /usr/local/bin/deew`.
 - Ha a `deew-gui.app` bármely más mappában van (hordozható), minden az app mellett marad.
 
 </details>
@@ -34,15 +34,15 @@ A `deew -v` megmutatja, mit talált meg és hol.
 
 A `deew -gt` / `deew --get-tools` a DEE kivételével mindent letölt a deew mellé: az ffmpeg-et, az ffprobe-ot, a truehdd-t és a dee_shim-et (az ffmpeg a legújabb stabil GPL build, Windowson/Linuxon az [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds)-től, macOS-en a [martin-riedl.de](https://ffmpeg.martin-riedl.de/)-ről). A DEE nem tölthető le, azt kézzel kell telepíteni (lásd lent).
 
-A `deew -u` / `deew --update` a legújabb kiadásra frissíti a deew-t, valamint a deew-gui-t és a deew-web-et, ha ott vannak mellette (megmutatja, mi változik, és előbb rákérdez, az `-np` kihagyja a kérdést). A `deew -u all` a hiányzókat is telepíti. macOS-en a deew-gui.app-ot az /Applications (vagy a ~/Applications) mappában is megtalálja.
+A `deew -u` / `deew --update` a legújabb kiadásra frissíti a deew-t, valamint a deew-gui-t és a deew-web-et, ha ott vannak mellette (megmutatja, mi változik, és előbb rákérdez, az `-np` kihagyja a kérdést). A `deew -u all` a hiányzókat is telepíti. macOS-en a deew-gui.app-ot az /Applications (vagy a ~/Applications) mappában is megtalálja. A régebbi `deew-macos`-t (és `deew-web-macos`-t) a `deew -u` átnevezi `deew`-re (`deew-web`-re), és `deew-macos` (`deew-web-macos`) linket hagy maga után.
 
 Minden egy mappába kerül:
 
 | | Windows | Linux | macOS |
 |:--|:--|:--|:--|
-| CLI | `deew.exe` | `deew` | `deew-macos` |
+| CLI | `deew.exe` | `deew` | `deew` (a `deew-macos.zip`-ből) |
 | GUI (opcionális) | `deew-gui.exe` | `deew-gui` | `deew-gui.app` (a `deew-gui-macos.zip`-ből) |
-| web UI (opcionális) | `deew-web.exe` | `deew-web` | `deew-web-macos` |
+| web UI (opcionális) | `deew-web.exe` | `deew-web` | `deew-web` (a `deew-web-macos.zip`-ből) |
 | eszközök | `ffmpeg.exe`, `ffprobe.exe`, `truehdd.exe`, `dee_shim.exe` | `ffmpeg`, `ffprobe`, `truehdd`, `dee_shim` | `ffmpeg`, `ffprobe`, `truehdd`, `dee_shim` |
 
 valamint a `config.toml`, a `dee/` (`dee_ddp_encoder`, `dee_dthd_encoder`, ... `license.lic`) és a `temp/`.

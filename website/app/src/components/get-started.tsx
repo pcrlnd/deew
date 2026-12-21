@@ -240,20 +240,20 @@ export function GetStarted({ platform }: { platform: Platform }) {
             <Tok k="prog">sh</Tok>
           </InstallScript>
           <Step n={1} title="Download the CLI">
-            {cliButton("deew-macos")}
+            {cliButton("deew-macos.zip")}
           </Step>
-          <Step n={2} title="Make it executable">
-            <CopyBlock text="chmod +x deew-macos" label="chmod command" />
+          <Step n={2} title="Unzip it">
+            <CopyBlock text="unzip deew-macos.zip" label="unzip command" />
           </Step>
           <Step
             n={3}
             title="Get the GUI and Web UI"
-            desc="deew-gui.app and deew-web-macos next to deew, already executable"
+            desc="deew-gui.app and deew-web next to deew, already executable"
           >
-            <CopyBlock text="deew-macos -u all" label="update all command" />
+            <CopyBlock text="deew -u all" label="update all command" />
           </Step>
           <Step n={4} title="Get the tools" desc="Everything except DEE">
-            <CopyBlock text="deew-macos -gt" label="get tools command" />
+            <CopyBlock text="deew -gt" label="get tools command" />
           </Step>
           <Note>On Apple silicon the macOS DEE tools need Rosetta 2.</Note>
         </Panel>

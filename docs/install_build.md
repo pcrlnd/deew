@@ -23,9 +23,9 @@ deew looks for the programs in this order, there is nothing to set in the config
 <details>
 <summary><b>macOS: deew-gui.app in Applications</b></summary>
 
-With `deew-gui.app` in `/Applications` (or `~/Applications`) the deew folder is `~/Library/Application Support/deew/` instead of the folder next to the app: `deew-macos`, `config.toml`, `dee/` (the DEE tools, put there by hand), ffmpeg, ffprobe, truehdd, harletty, dee_shim and `temp/` all live there. The tools are looked up there first, then in the PATH, then in `/opt/homebrew/bin` and `/usr/local/bin`.
-- Utilities → Update and install all downloads `deew-macos` there if it is missing; `deew -gt` (Utilities → Download tools) downloads the tools there; `-u` from that CLI also updates `/Applications/deew-gui.app`.
-- To use the CLI in a terminal run `~/Library/Application Support/deew/deew-macos`, or link it: `ln -s ~/Library/Application\ Support/deew/deew-macos /usr/local/bin/deew`.
+With `deew-gui.app` in `/Applications` (or `~/Applications`) the deew folder is `~/Library/Application Support/deew/` instead of the folder next to the app: `deew`, `config.toml`, `dee/` (the DEE tools, put there by hand), ffmpeg, ffprobe, truehdd, harletty, dee_shim and `temp/` all live there. The tools are looked up there first, then in the PATH, then in `/opt/homebrew/bin` and `/usr/local/bin`.
+- Utilities → Update and install all downloads `deew` there if it is missing; `deew -gt` (Utilities → Download tools) downloads the tools there; `-u` from that CLI also updates `/Applications/deew-gui.app`.
+- To use the CLI in a terminal run `~/Library/Application Support/deew/deew`, or link it: `ln -s ~/Library/Application\ Support/deew/deew /usr/local/bin/deew`.
 - With `deew-gui.app` in any other folder (portable) everything stays next to the app.
 
 </details>
@@ -34,15 +34,15 @@ With `deew-gui.app` in `/Applications` (or `~/Applications`) the deew folder is 
 
 `deew -gt` / `deew --get-tools` downloads everything except DEE next to deew: ffmpeg, ffprobe, truehdd, harletty and dee_shim, only what is missing or out of date: it shows each tool's installed and latest version and what it does, and a tool found only in the PATH counts as not installed (ffmpeg is the latest stable GPL build from [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) on Windows/Linux and from [martin-riedl.de](https://ffmpeg.martin-riedl.de/) on macOS). DEE can't be downloaded, install it by hand (see below).
 
-`deew -u` / `deew --update` updates deew, and deew-gui and deew-web if they are next to it, to the latest release (it shows what will change and asks first, `-np` skips the question). `deew -u all` also installs the missing ones. On macOS it also finds deew-gui.app in /Applications (or ~/Applications).
+`deew -u` / `deew --update` updates deew, and deew-gui and deew-web if they are next to it, to the latest release (it shows what will change and asks first, `-np` skips the question). `deew -u all` also installs the missing ones. On macOS it also finds deew-gui.app in /Applications (or ~/Applications). An older `deew-macos` (or `deew-web-macos`) is renamed to `deew` (`deew-web`) by `deew -u`, which leaves a `deew-macos` (`deew-web-macos`) link.
 
 One folder holds everything:
 
 | | Windows | Linux | macOS |
 |:--|:--|:--|:--|
-| CLI | `deew.exe` | `deew` | `deew-macos` |
+| CLI | `deew.exe` | `deew` | `deew` (from `deew-macos.zip`) |
 | GUI (optional) | `deew-gui.exe` | `deew-gui` | `deew-gui.app` (from `deew-gui-macos.zip`) |
-| web UI (optional) | `deew-web.exe` | `deew-web` | `deew-web-macos` |
+| web UI (optional) | `deew-web.exe` | `deew-web` | `deew-web` (from `deew-web-macos.zip`) |
 | tools | `ffmpeg.exe`, `ffprobe.exe`, `truehdd.exe`, `harletty.exe`, `dee_shim.exe` | `ffmpeg`, `ffprobe`, `truehdd`, `harletty`, `dee_shim` | `ffmpeg`, `ffprobe`, `truehdd`, `harletty`, `dee_shim` |
 
 plus `config.toml`, `dee/` (`dee_ddp_encoder`, `dee_dthd_encoder`, ... `license.lic`) and `temp/`.

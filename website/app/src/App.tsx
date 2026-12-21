@@ -28,7 +28,7 @@ function DownloadButton({
     platform === "windows"
       ? "deew.exe"
       : platform === "macos"
-        ? "deew-macos"
+        ? "deew-macos.zip"
         : "deew"
   const href = known ? LATEST + file : RELEASES
   const label = !known
